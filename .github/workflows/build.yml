@@ -1,0 +1,63 @@
+name: Build & Test Portable FUEL Runtime (x86_64 & ARM64)
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build-linux-x86_64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build & cache tools
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build clang ccache
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ${{ runner.os }}-x86_64-ccache-${{ hashFiles('CMakeLists.txt', 'include/**', 'src/**', 'tests/**') }}
+          restore-keys: |
+            ${{ runner.os }}-x86_64-ccache-
+
+      - name: Configure & Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Run CTest & Python tool syntax checks
+        run: |
+          ctest --test-dir build --output-on-failure
+          python3 -m py_compile _tools/*.py
+
+  cross-compile-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install aarch64 cross-toolchain & QEMU user emulation
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build gcc-aarch64-linux-gnu qemu-user ccache
+
+      - name: Restore ARM64 ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ${{ runner.os }}-aarch64-ccache-${{ hashFiles('CMakeLists.txt', 'include/**', 'src/**', 'tests/**') }}
+          restore-keys: |
+            ${{ runner.os }}-aarch64-ccache-
+
+      - name: Cross-Compile for ARM64
+        run: |
+          cmake -S . -B build-arm64 -G Ninja \
+            -DCMAKE_SYSTEM_NAME=Linux \
+            -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
+            -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-arm64
+
+      - name: Execute ARM64 unit tests under qemu-aarch64
+        run: qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_core .

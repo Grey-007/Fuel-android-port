@@ -73,6 +73,7 @@ _extracted_samples/
 /_work/
 /_output/
 /build/
+/build-*/
 __pycache__/
 *.pyc
 *.pyo

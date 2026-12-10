@@ -490,3 +490,38 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Begin **Phase 4 (Milestone 4A — `entrypoint` Architecture)**: design the portable modular library/prototype layout (`_tools/` pure format readers decoupled from runtime shims, `recomp-kit`/Ghidra Win32-stub + capability-driven Direct3D 9-to-Vulkan backend plan, `ccache`/CI workflow skeleton, and incremental `entrypoint -> menu -> gameplay` bring-up).
+
+---
+
+## Entry #014 — `2026-12-10T09:59:35Z` | Phase 4 (Milestone 4A): Portable C11 Core Library, `entrypoint` Harness & CI Workflow
+
+### 1. Requested
+- Proceed with Phase 4 (Milestone 4A — `entrypoint` Architecture) per `plan.md` and `HARDWARE_TARGET.md`, keeping all original game files untouched and preserving broad-device portability.
+
+### 2. Commands & Actions Executed
+- **Inspected complete `FUEL.exe` import surface (read-only):**
+  - `python3 _tools/inspect_pe_imports.py --all-imports FUEL.exe` (verified all 21 imported DLLs and exact API names across `KERNEL32`, `USER32`, `WINMM`, `d3d9`, `d3dx9_39`, `binkw32`, `DSOUND`, `DINPUT8`, `XINPUT1_3`, `xlive`, `WS2_32`, etc.).
+- **Created:**
+  - `ARCHITECTURE.md` — modular Phase 4 architecture blueprint (`recomp-kit`/Ghidra integration, D3D9 → Vulkan capability-driven backend, portable `1280×720` UI scaler, `ccache` + CI offload, and incremental `4A -> 4B -> 4C -> 4D` roadmap).
+  - `include/fuel_core.h` — portable C11 public API header.
+  - `src/core/dpc_reader.c` — native C11 read-only `.DPC` Sector 0 parser & Asobo Adaptive 30-Bit LZSS decompressor.
+  - `src/core/viewport.c` — aspect-ratio-independent `1280×720` virtual canvas scaler.
+  - `src/shim/win32_entrypoint.c` — Milestone 4A Win32/runtime shim table, monotonic timer, and case-insensitive Windows-to-POSIX asset path resolver (with `..` traversal rejection).
+  - `src/main_entrypoint.c` — Milestone 4A `entrypoint` CLI verification harness.
+  - `tests/test_core.c` — C11 unit & integration tests (viewport scaling, LZSS roundtrip vector, path traversal guards, real `DATAS/LMENU.DPC` check).
+  - `CMakeLists.txt` — portable CMake build with automatic `ccache` detection and CTest target.
+  - `.github/workflows/build.yml` — GitHub Actions CI offload (`x86_64` Clang + `aarch64` GCC cross-compile & `qemu-aarch64` test run with `ccache`).
+- **Compiled & Verified on ARM64 (`clang 21.1.8`):**
+  - `clang -std=c11 -Wall -Wextra -Werror -pedantic -O2 -Iinclude ... -o build/fuel_entrypoint`
+  - `clang -std=c11 -Wall -Wextra -Werror -pedantic -O2 -Iinclude ... -o build/test_fuel_core`
+  - `./build/test_fuel_core .` and `./build/fuel_entrypoint .`
+- **Updated:** `.gitignore` (`/build-*/`), `plan.md` (marked Milestone 4A Complete), `explanation.md` (Entry #014).
+
+### 3. Key Findings & Verification Results
+- Both C11 binaries compiled with zero warnings under `-Wall -Wextra -Werror -pedantic`.
+- `test_fuel_core` passed all unit and `DATAS/LMENU.DPC` (`4/4`) checks.
+- `fuel_entrypoint .` verified `DATAS\LMENU.DPC` (`4/4` LZSS exact) and `DATAS\BIKE.DPC` (`1947/1947` Block 0 LZSS exact) in **`6 ms`** total on `aarch64` Android, and verified portable viewport math for `1280×720`, `1920×1080`, `2880×1800` (`scale=2.2500`, `rect=(0,90,2880×1620)`), and `1440×900` (`scale=1.1250`, `rect=(0,45,1440×810)`).
+- **Current Status:** Phase 4 Milestone 4A (`entrypoint`) Complete; zero original game files modified; `build/` remains ignored by `.gitignore`.
+
+### 4. Next Step (According to `plan.md`)
+- Proceed to **Phase 4 (Milestone 4B — `menu`)**: implement the portable D3D9 → Vulkan / GLES graphics context abstraction + `1280×720` menu UI/shader test harness (`shaders/base.vhl`/`base.phl`, `DATAS/LMENU.DPC`, `GameTsc/Interface/`), `binkw32` / `DSOUND` / `xlive` Milestone 4B stubs, and benchmark on Xiaomi Pad 6 (`2880×1800` `16:10`) + CI.
