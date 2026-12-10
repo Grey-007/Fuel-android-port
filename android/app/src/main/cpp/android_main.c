@@ -7,6 +7,7 @@
 #include <android_native_app_glue.h>
 #include <jni.h>
 
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -19,6 +20,7 @@ typedef struct AndroidHostState {
 } AndroidHostState;
 
 static AndroidHostState *g_active_host = NULL;
+static atomic_int g_pending_ctrl_state = -1;
 
 JNIEXPORT void JNICALL
 Java_io_github_grey007_fuel_FuelNativeActivity_nativeOnAssetRootSelected(
@@ -38,6 +40,17 @@ Java_io_github_grey007_fuel_FuelNativeActivity_nativeOnAssetRootSelected(
     }
 }
 
+JNIEXPORT void JNICALL
+Java_io_github_grey007_fuel_FuelNativeActivity_nativeSetControllerConnected(
+    JNIEnv *env,
+    jobject thiz,
+    jboolean connected
+) {
+    (void)env;
+    (void)thiz;
+    atomic_store(&g_pending_ctrl_state, connected ? 1 : 0);
+}
+
 static int32_t handle_input(struct android_app *app, AInputEvent *event) {
     AndroidHostState *host = (AndroidHostState *)app->userData;
     if (!host) {
@@ -45,10 +58,18 @@ static int32_t handle_input(struct android_app *app, AInputEvent *event) {
     }
 
     int32_t ev_type = AInputEvent_getType(event);
+    int32_t source = AInputEvent_getSource(event);
     if (ev_type == AINPUT_EVENT_TYPE_KEY) {
         int32_t act = AKeyEvent_getAction(event);
         int32_t code = AKeyEvent_getKeyCode(event);
         bool down = (act == AKEY_EVENT_ACTION_DOWN);
+        if ((source & AINPUT_SOURCE_GAMEPAD) == AINPUT_SOURCE_GAMEPAD
+            || (source & AINPUT_SOURCE_JOYSTICK) == AINPUT_SOURCE_JOYSTICK) {
+            if (!host->runtime.controller_connected) {
+                fuel_android_set_controller_connected(&host->runtime, true);
+                host->touch_count = 0u;
+            }
+        }
         fuel_android_apply_keycode(&host->runtime.dinput, &host->runtime.xinput, code, down);
         return (code == AKEYCODE_BACK) ? 0 : 1;
     }
@@ -57,18 +78,28 @@ static int32_t handle_input(struct android_app *app, AInputEvent *event) {
         return 0;
     }
 
-    int32_t source = AInputEvent_getSource(event);
     if ((source & AINPUT_SOURCE_JOYSTICK) == AINPUT_SOURCE_JOYSTICK
         || (source & AINPUT_SOURCE_GAMEPAD) == AINPUT_SOURCE_GAMEPAD) {
+        if (!host->runtime.controller_connected) {
+            fuel_android_set_controller_connected(&host->runtime, true);
+            host->touch_count = 0u;
+        }
         float axis_x = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_X, 0u);
+        float hat_x = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_HAT_X, 0u);
+        float hat_y = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_HAT_Y, 0u);
+        float steer_x = (hat_x < -0.25f || hat_x > 0.25f) ? hat_x : axis_x;
         float rt1 = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_RTRIGGER, 0u);
         float rt2 = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_GAS, 0u);
         float lt1 = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_LTRIGGER, 0u);
         float lt2 = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_BRAKE, 0u);
+        fuel_dinput8_set_key(&host->runtime.dinput, 0x11u, hat_y < -0.5f);
+        fuel_dinput8_set_key(&host->runtime.dinput, 0x1Fu, hat_y > 0.5f);
+        fuel_dinput8_set_key(&host->runtime.dinput, 0x1Eu, hat_x < -0.5f);
+        fuel_dinput8_set_key(&host->runtime.dinput, 0x20u, hat_x > 0.5f);
         fuel_android_apply_gamepad_axes(
             &host->runtime.xinput,
             0u,
-            axis_x,
+            steer_x,
             rt1 > rt2 ? rt1 : rt2,
             lt1 > lt2 ? lt1 : lt2
         );
@@ -197,6 +228,18 @@ void android_main(struct android_app *app) {
                 return;
             }
             timeout_ms = 0;
+        }
+
+        int ctrl_upd = atomic_exchange(&g_pending_ctrl_state, -1);
+        if (ctrl_upd >= 0) {
+            bool connected = (ctrl_upd != 0);
+            fuel_android_set_controller_connected(&host.runtime, connected);
+            if (connected) {
+                host.touch_count = 0u;
+            }
+            LOGI("Controller %s -> touch_overlay=%s",
+                connected ? "CONNECTED" : "DISCONNECTED",
+                fuel_android_should_show_touch_overlay(&host.runtime) ? "VISIBLE" : "HIDDEN");
         }
 
         uint64_t now_ms = fuel_monotonic_ms();

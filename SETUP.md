@@ -143,13 +143,16 @@ ctest --test-dir build --output-on-failure
 
 ## 6. Controls & Display Configuration
 
-- **Touch Overlay (Landscape, dynamically scaled inside `1280×720` virtual viewport):**
+- **Touch Overlay (Auto-Hiding & Dynamically Scaled):**
   - Left pad: analog steering (`[-1.0 .. +1.0]`)
   - Bottom right: Throttle | Lower-middle right: Brake | Top right: Handbrake
+  - **Automatic Controller Toggle:** Connecting any physical Bluetooth or USB game controller automatically **hides** the on-screen touch overlay buttons (`FuelNativeActivity` `InputDeviceListener` -> `nativeSetControllerConnected(true)`). Disconnecting the controller zeroes stuck sticks/triggers and makes the touch overlay **reappear** automatically.
 - **Hardware Gamepad (`GameController` / Bluetooth / USB-C):**
-  - Left stick `X`: steer | `R2`/`RT`/`GAS`: throttle | `L2`/`LT`/`BRAKE`: brake
-  - `A`: handbrake (`XInput`) / `B`: handbrake (`DInput` Space) | `Y`: reset | `Start`: pause
-  - D-pad & USB keyboard (`WASD`, `Space`, `R`) work simultaneously.
+  - Left stick `X` / D-pad: steer | `R2`/`RT`/`GAS`: throttle | `L2`/`LT`/`BRAKE`: brake
+  - `A`: confirm | `B`: handbrake / back (`DInput` Space) | `X`: reset vehicle (`DInput` R) | `Y`: camera/view | `L1`/`R1`: bumpers | `Start`: pause | `Select`: map/back
+  - Hardware USB keyboards (`WASD`, `Space`, `R`) work simultaneously.
+- **When is the APK ready to install?**
+  - **Not yet:** The project has completed Phase 6 (Vulkan swapchain, SPIR-V shaders, texture upload, `0x329ecce8`/`LMENU.DPC` GPU buffers, and controller auto-hide touch UI), while **Phase 7** (Ghidra recompilation + audio/world loop) and **Phase 8** (APK packaging + signing workflow `.github/workflows/android-apk.yml`) build the final installable `.apk`. Only CMake/NDK `.so` and `javac` compilation checks run until Phase 8A completes.
 - **Adaptive Display Scaling & Optional Override (`fuel_runtime.cfg`):**
   - By default (`res_scale=0.0` auto), the runtime picks `1.0` native resolution on `<=1080p` Snapdragon phones and `0.75` (`2160×1350`) on `>=1440p` high-DPI tablets like the **Xiaomi Pad 6 (`2880×1800`, 16:10)** while keeping `60 Hz` fixed-timestep physics locked across `60`/`120`/`144 Hz` screens.
   - To customize per device, place `<AppExternalFiles>/fuel_runtime.cfg` with optional lines such as `res_scale=1.0`, `target_hz=120`, `fixed_physics_hz=60`.

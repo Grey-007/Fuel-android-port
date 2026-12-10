@@ -128,16 +128,39 @@ void fuel_android_apply_keycode(
         case 96: /* AKEYCODE_BUTTON_A */
             mask = 0x1000u;
             break;
+        case 97: /* AKEYCODE_BUTTON_B */
+            mask = 0x2000u;
+            break;
+        case 99: /* AKEYCODE_BUTTON_X */
+            mask = 0x4000u;
+            break;
         case 100: /* AKEYCODE_BUTTON_Y */
             mask = 0x8000u;
             break;
+        case 102: /* AKEYCODE_BUTTON_L1 */
+            mask = 0x0100u;
+            xi->left_trigger[0] = down ? 255u : 0u;
+            break;
+        case 103: /* AKEYCODE_BUTTON_R1 */
+            mask = 0x0200u;
+            break;
+        case 104: /* AKEYCODE_BUTTON_L2 (digital fallback trigger) */
+            xi->left_trigger[0] = down ? 255u : 0u;
+            break;
+        case 105: /* AKEYCODE_BUTTON_R2 (digital fallback trigger) */
+            xi->right_trigger[0] = down ? 255u : 0u;
+            break;
         case 108: /* AKEYCODE_BUTTON_START */
             mask = 0x0010u;
+            break;
+        case 109: /* AKEYCODE_BUTTON_SELECT */
+            mask = 0x0020u;
             break;
         default:
             break;
         }
         if (mask != 0u) {
+            xi->connected[0] = true;
             if (down) {
                 xi->buttons[0] |= mask;
             } else {
@@ -170,6 +193,7 @@ void fuel_android_apply_keycode(
             scancode = 0x39u;
             break;
         case 46: /* AKEYCODE_R */
+        case 99: /* AKEYCODE_BUTTON_X (reset) */
             scancode = 0x13u;
             break;
         default:

@@ -30,6 +30,7 @@ add_library(fuel_core STATIC
     src/gfx/scene_3d.c
     src/gfx/spirv_shaders.c
     src/gfx/tex_cache.c
+    src/gfx/vk_mesh_menu.c
     src/gfx/vulkan_probe.c
     src/gfx/vulkan_swapchain.c
     src/platform/android_bridge.c
@@ -116,6 +117,12 @@ if(FUEL_BUILD_HARNESSES)
         target_compile_options(test_fuel_spirv_tex PRIVATE -Wall -Wextra -Werror -pedantic)
     endif()
 
+    add_executable(test_fuel_vk_mesh_menu tests/test_vk_mesh_menu.c)
+    target_link_libraries(test_fuel_vk_mesh_menu PRIVATE fuel_core)
+    if(NOT MSVC)
+        target_compile_options(test_fuel_vk_mesh_menu PRIVATE -Wall -Wextra -Werror -pedantic)
+    endif()
+
     add_test(NAME fuel_core_unit COMMAND test_fuel_core "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME fuel_menu_unit COMMAND test_fuel_menu "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME fuel_gameplay_unit COMMAND test_fuel_gameplay "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -123,6 +130,7 @@ if(FUEL_BUILD_HARNESSES)
     add_test(NAME fuel_android_bridge_unit COMMAND test_fuel_android_bridge "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME fuel_vulkan_swapchain_unit COMMAND test_fuel_vulkan_swapchain)
     add_test(NAME fuel_spirv_tex_unit COMMAND test_fuel_spirv_tex "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME fuel_vk_mesh_menu_unit COMMAND test_fuel_vk_mesh_menu "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME fuel_menu_harness_smoke COMMAND fuel_menu_harness "${CMAKE_CURRENT_SOURCE_DIR}" --backend headless --smoke)
     add_test(NAME fuel_gameplay_harness_smoke COMMAND fuel_gameplay_harness "${CMAKE_CURRENT_SOURCE_DIR}" --backend headless --frames 30 --smoke)
     add_test(NAME fuel_ext_harness_smoke COMMAND fuel_ext_harness "${CMAKE_CURRENT_SOURCE_DIR}" --smoke)

@@ -905,3 +905,32 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Proceed to **Phase 6 — Step 6C (`Real 0x329ecce8 Mesh, 0x52f79f96 Rig & LMENU.DPC Menu GPU Rendering`)** once CI confirms green.
+
+
+---
+
+## Entry #028 — `2026-12-10T16:45:00Z` | Bluetooth/USB Controller Auto-Hide Overlay & Phase 6 Step 6C (`0x329ecce8` Mesh, `0x52f79f96` Rig & `LMENU.DPC` GPU Upload)
+
+### 1. Requested
+- Follow `plan.md` strictly to execute **Phase 6 Step 6C**, let the user know when to install/test the `.apk`, and add full **Bluetooth / USB controller support** where the on-screen touch button overlay automatically **disappears** when a controller is connected and **reappears** when disconnected.
+
+### 2. Commands & Actions Executed
+- **Added Hot-Plug Bluetooth/USB Controller Auto-Hide Touch Overlay:**
+  - `android/app/src/main/java/io/github/grey007/fuel/FuelNativeActivity.java`: implemented `InputManager.InputDeviceListener` (`onCreate`, `onResume`, `onPause`, `onInputDeviceAdded`, `onInputDeviceRemoved`, `onInputDeviceChanged`), scanning physical `SOURCE_GAMEPAD`/`SOURCE_JOYSTICK` devices (ignoring virtual devices) and calling `nativeSetControllerConnected(boolean)`.
+  - `include/fuel_android.h`, `src/platform/android_bridge.c`, `src/platform/android_input.c`, `android/app/src/main/cpp/android_main.c`: added `controller_connected`, `show_touch_overlay`, `fuel_android_set_controller_connected`, `fuel_android_should_show_touch_overlay`, atomic JNI sync (`g_pending_ctrl_state`), expanded keycodes (`A`/`B`/`X`/`Y`/`L1`/`R1`/`L2`/`R2`/`START`/`SELECT` + `HAT_X`/`HAT_Y` D-pad), stuck-trigger clearing on disconnect, and touch overlay suppression while a controller is active.
+  - `tests/test_android_bridge.c`: added assertions verifying touch overlay visibility before connect, suppression upon controller connect, and clean axis reset + overlay restoration upon disconnect.
+- **Implemented Phase 6 Step 6C (`include/fuel_vk_mesh.h`, `src/gfx/vk_mesh_menu.c`, `tests/test_vk_mesh_menu.c`):**
+  - Added `fuel_mesh_decode_pool_vertices` (`0x329ecce8` `StreamingPool` packed `int16` geometry -> normalized 40-byte `FuelVkMenuVertex` + indices), `fuel_rig_extract_transforms` (`0x52f79f96` `WHEEL`/`SUSP`/`FORK` joint extractor), `fuel_menu_build_gpu_quads` + `fuel_menu_step_selection` (`GameTsc/Interface/*.tsc` + `LMENU.DPC` viewport-scaled quads), `fuel_vk_upload_geometry` (`VkBuffer` `VERTEX_BUFFER_BIT` + `INDEX_BUFFER_BIT` upload via `vkMapMemory`), and `fuel_render_menu_and_mesh_preview`.
+  - Wired `src/gfx/vk_mesh_menu.c` and `test_fuel_vk_mesh_menu` into `CMakeLists.txt` and `.github/workflows/build.yml`.
+- **Updated:**
+  - `plan.md` (marked Phase 6 Complete, advancing next milestone to Phase 7 Step 7A), `SETUP.md` (documented controller connect/disconnect behavior & clarified APK readiness timeline in Phase 8), and `explanation.md` (Entry #028).
+
+### 3. Verification Results
+- Previous CI run `48594406931` (`61b3c81`) confirmed **all 3 jobs (`build-linux-x86_64`, `cross-compile-arm64`, `android-ndk-arm64`) completed success**.
+- Built & executed all 8 native ARM64 (`Adreno (TM) 650`) C11 test suites (`-std=c11 -Wall -Wextra -Werror -pedantic -O3 -DNDEBUG`):
+  - `test_core`, `test_menu . --require-assets`, `test_gameplay .`, `test_ext .`, `test_android_bridge .`, `test_vulkan_swapchain`, `test_spirv_tex .`, and `test_vk_mesh_menu .` — **8 / 8 passed**.
+  - Live Adreno 650 GPU output (`test_vk_mesh_menu .`): `Live Vulkan GPU Geometry Upload Verified ('Adreno (TM) 650'): verts=160 indices=180` (`HubChallengesDescription.tsc` + `LMENU.DPC` quads + real `BIKE.DPC` `0x329ecce8` mesh & `0x52f79f96` rig).
+- **Current Status:** Phase 6 Complete (`Steps 6A, 6B & 6C`); controller auto-hide touch overlay ready; pushing to verify GitHub Actions CI green.
+
+### 4. Next Step (According to `plan.md`)
+- Proceed to **Phase 7 — Step 7A (`Ghidra Function Boundary Export & Static Recompilation Lifting` of `FUEL.exe`)** and continue toward **Phase 8 (`android-apk.yml` APK packaging)**.

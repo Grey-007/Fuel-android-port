@@ -1,34 +1,109 @@
 package io.github.grey007.fuel;
 
 import android.app.NativeActivity;
+import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
+import android.hardware.input.InputManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
+import android.view.InputDevice;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 
-public class FuelNativeActivity extends NativeActivity {
+public class FuelNativeActivity extends NativeActivity implements InputManager.InputDeviceListener {
     private static final int REQ_OPEN_FUEL_TREE = 4101;
     private Uri activeTreeUri;
+    private InputManager inputManager;
+    private boolean lastControllerConnected = false;
 
     static {
         System.loadLibrary("fuel_android");
     }
 
     private native void nativeOnAssetRootSelected(String pathOrUri);
+    private native void nativeSetControllerConnected(boolean connected);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
+        syncControllerState(true);
         String discovered = findExistingAssetRoot();
         if (discovered != null) {
             nativeOnAssetRootSelected(discovered);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (inputManager != null) {
+            inputManager.registerInputDeviceListener(this, null);
+        }
+        syncControllerState(true);
+    }
+
+    @Override
+    protected void onPause() {
+        if (inputManager != null) {
+            inputManager.unregisterInputDeviceListener(this);
+        }
+        super.onPause();
+    }
+
+    @Override
+    public void onInputDeviceAdded(int deviceId) {
+        syncControllerState(false);
+    }
+
+    @Override
+    public void onInputDeviceRemoved(int deviceId) {
+        syncControllerState(false);
+    }
+
+    @Override
+    public void onInputDeviceChanged(int deviceId) {
+        syncControllerState(false);
+    }
+
+    private boolean isPhysicalGamepad(InputDevice dev) {
+        if (dev == null || dev.isVirtual()) {
+            return false;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 && !dev.isEnabled()) {
+            return false;
+        }
+        int sources = dev.getSources();
+        boolean isGamepad = (sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD;
+        boolean isJoystick = (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+        return isGamepad || isJoystick;
+    }
+
+    private boolean hasConnectedController() {
+        if (inputManager == null) {
+            return false;
+        }
+        int[] ids = inputManager.getInputDeviceIds();
+        for (int id : ids) {
+            if (isPhysicalGamepad(inputManager.getInputDevice(id))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void syncControllerState(boolean forceNotify) {
+        boolean connected = hasConnectedController();
+        if (forceNotify || connected != lastControllerConnected) {
+            lastControllerConnected = connected;
+            nativeSetControllerConnected(connected);
         }
     }
 

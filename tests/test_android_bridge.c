@@ -141,7 +141,11 @@ int main(int argc, char **argv) {
     CHECK(fuel_android_tick_frame(&rt, 1.0 / 60.0, NULL, 0u) == 0u, "paused tick skipped");
 
     fuel_android_on_resume(&rt);
-    /* Drive 30 frames via GameController trigger + steering without touch pointers */
+    CHECK(fuel_android_should_show_touch_overlay(&rt), "touch overlay visible before controller attaches");
+
+    /* Controller connects -> touch overlay hides and touch touches are ignored */
+    fuel_android_set_controller_connected(&rt, true);
+    CHECK(!fuel_android_should_show_touch_overlay(&rt), "touch overlay disappears when controller connected");
     fuel_android_apply_gamepad_axes(&rt.xinput, 0u, 0.25f, 0.85f, 0.0f);
     size_t drawn = 0u;
     for (int f = 0; f < 30; ++f) {
@@ -149,6 +153,12 @@ int main(int argc, char **argv) {
     }
     CHECK(drawn > 20u && rt.vehicle_sim.speed_mps > 0.5,
         "resumed Android gamepad-only ticks advance vehicle & scene");
+
+    /* Controller disconnects -> sticks zero cleanly & touch overlay reappears */
+    fuel_android_set_controller_connected(&rt, false);
+    CHECK(fuel_android_should_show_touch_overlay(&rt), "touch overlay reappears when controller disconnects");
+    CHECK(rt.xinput.right_trigger[0] == 0u && rt.xinput.thumb_lx[0] == 0,
+        "disconnect resets stuck triggers/axes");
 
     fuel_android_on_window_resized(&rt, 1920u, 1080u);
     CHECK(rt.surface_w == 1920u && rt.surface_h == 1080u && fabsf(rt.ui_viewport.scale - 1.5f) < 1e-4f,

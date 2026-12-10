@@ -15,6 +15,8 @@ bool fuel_android_init(
     rt->auto_res_scale = (res_scale <= 0.0f);
     rt->res_scale = (res_scale >= 0.25f && res_scale <= 1.0f) ? res_scale : 1.0f;
     rt->target_hz = 60u;
+    rt->controller_connected = false;
+    rt->show_touch_overlay = true;
 
     (void)fuel_dinput8_create(&rt->dinput);
     (void)fuel_xinput_init(&rt->xinput);
@@ -121,6 +123,29 @@ void fuel_android_on_resume(FuelAndroidRuntime *rt) {
     rt->lifecycle = FUEL_ANDROID_STATE_RESUMED;
 }
 
+void fuel_android_set_controller_connected(
+    FuelAndroidRuntime *rt,
+    bool connected
+) {
+    if (!rt) {
+        return;
+    }
+    rt->controller_connected = connected;
+    rt->show_touch_overlay = !connected;
+    rt->xinput.connected[0] = connected;
+    if (!connected) {
+        rt->xinput.buttons[0] = 0u;
+        rt->xinput.left_trigger[0] = 0u;
+        rt->xinput.right_trigger[0] = 0u;
+        rt->xinput.thumb_lx[0] = 0;
+        rt->xinput.thumb_ly[0] = 0;
+    }
+}
+
+bool fuel_android_should_show_touch_overlay(const FuelAndroidRuntime *rt) {
+    return rt && rt->show_touch_overlay && !rt->controller_connected;
+}
+
 size_t fuel_android_tick_frame(
     FuelAndroidRuntime *rt,
     double frame_dt,
@@ -134,8 +159,12 @@ size_t fuel_android_tick_frame(
     FuelInputState hw_input;
     FuelInputState touch_input;
     FuelInputState merged;
+    memset(&touch_input, 0, sizeof(touch_input));
     fuel_xinput_sample_merged(&rt->dinput, &rt->xinput, 0u, &hw_input);
-    fuel_android_update_touch_input(&rt->ui_viewport, touches, touch_count, NULL, &touch_input);
+    const bool show_overlay = fuel_android_should_show_touch_overlay(rt);
+    if (show_overlay) {
+        fuel_android_update_touch_input(&rt->ui_viewport, touches, touch_count, NULL, &touch_input);
+    }
 
     merged.throttle = hw_input.throttle > touch_input.throttle ? hw_input.throttle : touch_input.throttle;
     merged.brake = hw_input.brake > touch_input.brake ? hw_input.brake : touch_input.brake;
@@ -146,7 +175,9 @@ size_t fuel_android_tick_frame(
 
     (void)fuel_sim_step_vehicle(&rt->sim_clock, frame_dt, &merged, &rt->vehicle_sim);
     size_t drawn = fuel_scene_render_3d_preview(&rt->gfx, &rt->vehicle_sim, rt->res_scale, NULL);
-    fuel_android_draw_touch_overlay(&rt->gfx, &rt->touch_zones, &merged);
+    if (show_overlay) {
+        fuel_android_draw_touch_overlay(&rt->gfx, &rt->touch_zones, &merged);
+    }
     if (rt->vk_renderer.stats.has_swapchain) {
         float speed_norm = (float)(rt->vehicle_sim.speed_mps / 40.0);
         if (speed_norm > 1.0f) speed_norm = 1.0f;

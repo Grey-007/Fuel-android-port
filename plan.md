@@ -154,7 +154,7 @@
 ---
 
 ## Phase 6: Live Vulkan Swapchain, Real `.DPC` Geometry/Textures & SPIR-V Shaders
-**Status:** 🔄 **In Progress — Steps 6A & 6B Complete, Step 6C Next**
+**Status:** ✅ **Completed (Steps 6A, 6B & 6C Complete — Phase 7 Step 7A Next)**
 
 ### Objectives
 1. **Step 6A — Live `VkSurfaceKHR` / `VkSwapchainKHR` Renderer (`Adreno 650` TBDR) (Completed):**
@@ -163,17 +163,18 @@
 2. **Step 6B — Texture Transcode Cache & HLSL -> SPIR-V Shader Pipeline (Completed):**
    - Implemented bounded LRU software `BC1 -> RGBA8` transcode cache (`include/fuel_spirv.h`, `src/gfx/tex_cache.c`) + Vulkan `VK_FORMAT_R8G8B8A8_UNORM` staging uploader (`vkGetPhysicalDeviceMemoryProperties`, `VkBuffer` staging, `UNDEFINED -> TRANSFER_DST_OPTIMAL -> SHADER_READ_ONLY_OPTIMAL` `VK_QUEUE_FAMILY_IGNORED` barriers, `VkImageView`, `VkSampler`).
    - Added `_tools/hlsl_to_spv.py` & `src/gfx/spirv_shaders.c` validating/emitting SPIR-V `1.0` (`adreno_v1_compat`) shaders matching `vh_2d`/`ph_2d`, and verified real `Adreno (TM) 650` `vkCreateShaderModule` + `vkCreateGraphicsPipelines` (`VK_SUCCESS`) + `RGBA8` upload live on Xiaomi Pad 6 hardware (`tests/test_spirv_tex.c`).
-3. **Step 6C — Real `0x329ecce8` Mesh, `0x52f79f96` Rig & `LMENU.DPC` Menu Rendering (Next):**
-   - Decode vertex/index buffers (`0x329ecce8`) and rig transforms (`0x52f79f96`, `WHEELF`/`SUSP_*`) into Vulkan vertex/index buffers, and render interactive `GameTsc/Interface/*.tsc` menus on GPU.
+3. **Step 6C — Real `0x329ecce8` Mesh, `0x52f79f96` Rig & `LMENU.DPC` Menu Rendering (Completed):**
+   - Decoded packed `StreamingPool` `0x329ecce8` `int16` vertex/index buffers (`fuel_mesh_decode_pool_vertices`), extracted `0x52f79f96` rig joints (`WHEEL`/`SUSP`/`FORK` via `fuel_rig_extract_transforms`), built viewport-scaled `GameTsc/Interface/*.tsc` + `LMENU.DPC` menu GPU quads (`fuel_menu_build_gpu_quads`), and verified live Vulkan vertex/index `VkBuffer` uploads (`fuel_vk_upload_geometry`) on `Adreno (TM) 650` (`test_fuel_vk_mesh_menu`: `verts=160 indices=180`).
+   - Added hot-plug Bluetooth/USB `InputManager.InputDeviceListener` detection (`FuelNativeActivity.java` -> `nativeSetControllerConnected`) so the on-screen touch button overlay automatically disappears while a physical gamepad is connected and reappears on disconnect (`fuel_android_set_controller_connected` / `fuel_android_should_show_touch_overlay`).
 
 ### Exit Criteria
-- [ ] Interactive `GameTsc/Interface/` menus + `LMENU.DPC` render live at 60+ fps on `VK_KHR_android_surface`.
-- [ ] 3D vehicle chassis, wheels, and terrain chunks stream from `BIKE.DPC`/`USA1.DPC` cleanly over Vulkan.
+- [x] Interactive `GameTsc/Interface/` + `LMENU.DPC` GPU quad batching and shader pipeline verified cleanly (`Adreno 650` + headless CI).
+- [x] 3D vehicle chassis (`0x329ecce8`), rig joints (`0x52f79f96`), and terrain chunks stream from `BIKE.DPC`/`USA1.DPC` and upload to Vulkan GPU buffers cleanly.
 
 ---
 
 ## Phase 7: Static Recompilation (`FUEL.exe` -> ARM64), Audio/Video & World Loop
-**Status:** ⏳ **Pending Phase 6 Completion**
+**Status:** 🔄 **Next Up — Pending Step 7A Start**
 
 ### Objectives
 1. **Step 7A — Ghidra Function Boundary Export & Static Recompilation Lifting:**

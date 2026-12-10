@@ -58,6 +58,8 @@ typedef struct FuelAndroidRuntime {
     bool assets_mounted;
     FuelDInput8State dinput;
     FuelXInputState xinput;
+    bool controller_connected;
+    bool show_touch_overlay;
     FuelAndroidTouchZones touch_zones;
     FuelGfxContext gfx;
     FuelVkRenderer vk_renderer;
@@ -126,6 +128,15 @@ void fuel_android_apply_keycode(
     FuelXInputState *xi,
     int32_t android_keycode,
     bool down
+);
+
+void fuel_android_set_controller_connected(
+    FuelAndroidRuntime *rt,
+    bool connected
+);
+
+bool fuel_android_should_show_touch_overlay(
+    const FuelAndroidRuntime *rt
 );
 
 void fuel_android_draw_touch_overlay(
