@@ -1043,3 +1043,22 @@
 
 ### 4. Next Step (According to `docs/plan.md`)
 - Verify GitHub Actions APK artifact build completes green, then proceed to **Phase 8 — Step 8B (`Xiaomi Pad 6 & Multi-Device Playability Validation`)**.
+
+
+---
+
+## Entry #033 — `2026-12-10T23:59:00Z` | APK CI Fix: Dynamic Preinstalled NDK & CMake Version Binding in Gradle
+
+### 1. Requested
+- Resume & fix the `Build & Package Android APK (arm64-v8a)` CI workflow (`48602325648`) so the `.apk` artifacts compile, sign, and upload cleanly.
+
+### 2. Commands & Actions Executed
+- **Diagnosed `48602325648` (`Build Debug & Signed Release APKs` failure):**
+  - `android/app/build.gradle.kts` left `ndkVersion` and `cmake.version` unset (causing AGP `8.2.2` to expect its pinned default NDK rather than the runner's preinstalled `${ANDROID_HOME}/ndk/*` and `${ANDROID_HOME}/cmake/*`), and `.github/workflows/android-apk.yml` only printed `What went wrong:` without trailing detail lines.
+- **Updated:**
+  - `android/app/build.gradle.kts`: added optional `ANDROID_NDK_VERSION` (`ndkVersion`) and `ANDROID_CMAKE_VERSION` (`externalNativeBuild.cmake.version`) bindings while keeping local Android Studio defaults untouched.
+  - `.github/workflows/android-apk.yml`: exported detected `ANDROID_NDK_VERSION` & `ANDROID_CMAKE_VERSION` from `${ANDROID_HOME}`, switched Gradle to `--console=plain`, and printed `-A 6` failure context into CI annotations.
+  - `docs/explanation.md` (Entry #033).
+
+### 3. Next Step (According to `docs/plan.md`)
+- Verify `.github/workflows/android-apk.yml` passes and uploads `FuelPortable-arm64-apks` cleanly so the user can install and test on Xiaomi Pad 6 (**Step 8B**).

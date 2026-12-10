@@ -6,6 +6,11 @@ android {
     namespace = "io.github.grey007.fuel"
     compileSdk = 34
 
+    val envNdkVer = System.getenv("ANDROID_NDK_VERSION")
+    if (!envNdkVer.isNullOrBlank()) {
+        ndkVersion = envNdkVer
+    }
+
     defaultConfig {
         applicationId = "io.github.grey007.fuel"
         minSdk = 24
@@ -54,6 +59,10 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
+            val envCmakeVer = System.getenv("ANDROID_CMAKE_VERSION")
+            if (!envCmakeVer.isNullOrBlank()) {
+                version = envCmakeVer
+            }
         }
     }
 }
