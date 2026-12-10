@@ -464,3 +464,29 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Begin **Phase 4 (Milestone 4A — `entrypoint` Architecture)**: design the portable modular library/prototype structure (`_tools/` pure format readers decoupled from runtime shims, `recomp-kit`/Ghidra Win32-stub + capability-driven Direct3D 9-to-Vulkan backend plan, `ccache`/CI workflow skeleton, and incremental `entrypoint -> menu -> gameplay` bring-up).
+
+---
+
+## Entry #013 — `2026-12-10T09:39:24Z` | Deferred Mesh Replacement & Vehicle Physics Preservation Decisions
+
+### 1. Requested
+- Update project notes (`FILE_FORMATS.md`) and `plan.md` with two engineering decisions (keeping Xiaomi Pad 6 as primary testing reference while preserving cross-device portability and zero modifications to original game files):
+  1. Defer custom 3D model/mesh replacement (`0x329ecce8` / `0x52f79f96` rig links / `0x57b1f99e` textures) until after base loading and rendering work with original assets; design tooling and slots so models can be swapped or cloned later without hardcoding.
+  2. Document that vehicle physics from `Param/VehiclesParam.tsc` (`VehiclePP 0..678`) and `clone.tsc` can be preserved as-is for original handling or intentionally modified later for custom cars, noting that physics approximations or timestep/runtime differences can alter handling.
+- Append entry to `explanation.md`, check `git status`, and commit updated `.md` files cleanly.
+
+### 2. Commands & Actions Executed
+- **Reviewed:** `plan.md` (lines 95–123) and `FILE_FORMATS.md` (lines 185–208).
+- **Updated `plan.md`:**
+  - Added Principle #6 (**Original Assets First & Swappable Vehicle/Physics Pipeline**) under Core Architectural Principles.
+  - Updated Milestone 4C (`gameplay` with original-asset loading and accurate timestep handling) and added Milestone 4D (**Post-Baseline Extensibility — Deferred** custom mesh/texture replacement & `VehiclePP` overrides).
+- **Updated `FILE_FORMATS.md`:**
+  - Added **Extensibility & Physics Preservation Notes (Phase 4 Design)** to Section 2.7 documenting deferred `0x329ecce8`/`0x52f79f96`/`0x57b1f99e` replacement, non-hardcoded slot/asset resolution, verbatim `VehiclePP 0..678` + `clone.tsc` preservation vs intentional tuning, and runtime timestep/timer/FP-difference sensitivity.
+- **Updated `explanation.md`:** appended Entry #013.
+
+### 3. Key Decisions & Current Status
+- **Baseline First:** Milestones 4A–4C target clean bring-up using unmodified original assets and verbatim `VehiclePP` physics; custom model/mesh replacement and custom handling overrides are isolated to post-baseline Milestone 4D via data-driven slot resolution.
+- **Current Status:** Phase 3 Complete / Phase 4 Unlocked (ready for Milestone 4A `entrypoint`); zero original game files modified.
+
+### 4. Next Step (According to `plan.md`)
+- Begin **Phase 4 (Milestone 4A — `entrypoint` Architecture)**: design the portable modular library/prototype layout (`_tools/` pure format readers decoupled from runtime shims, `recomp-kit`/Ghidra Win32-stub + capability-driven Direct3D 9-to-Vulkan backend plan, `ccache`/CI workflow skeleton, and incremental `entrypoint -> menu -> gameplay` bring-up).

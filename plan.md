@@ -14,6 +14,7 @@
 3. **Build/Object Caching & CI Offload:** Use persistent build/object caching (`ccache` / incremental artifacts) and offload heavy ARM64 compilation or large Ghidra/recompilation jobs to remote **CI / GitHub Actions** when mobile RAM or passive thermal headroom is a bottleneck.
 4. **Incremental Bring-Up Milestones (`entrypoint -> menu -> gameplay`):** Sequence execution milestones strictly incrementally — **`entrypoint` → `menu` → `gameplay`** — resolving missing Win32/runtime blockers one by one as actually encountered rather than implementing every Windows API upfront.
 5. **Broad-Device Portability:** Avoid hardcoded device paths, fixed display resolutions, or GPU-vendor-only assumptions in paths, build scripts, scaling, input, or display layers.
+6. **Original Assets First & Swappable Vehicle/Physics Pipeline:** Defer custom 3D model/mesh replacement (`0x329ecce8`, `0x52f79f96` rig links, `0x57b1f99e` textures) until after base loading and rendering work cleanly with original assets; keep slot/asset tables data-driven so models can be swapped or cloned later without hardcoding, and preserve `Param/VehiclesParam.tsc` (`VehiclePP 0..678`) & `clone.tsc` as-is for authentic handling while documenting timestep/approximation sensitivity.
 
 ---
 
@@ -114,7 +115,8 @@
 4. **Incremental Integration Milestones (`entrypoint -> menu -> gameplay`):**
    - **Milestone 4A — `entrypoint`:** Minimal startup, CRT/Win32 initialization, archive mount/file-I/O hooks, and logging; fix only immediate startup blockers.
    - **Milestone 4B — `menu`:** Graphics backend context + 16:10 surface bring-up, input/UI (`LMENU.DPC`, `GameTsc/Interface/`), and audio/video stubs; fix blockers incrementally.
-   - **Milestone 4C — `gameplay`:** World/vehicle archive streaming (`WORLD/USA1.DPC`, `DATAS/*.DPC`), shader/render pipeline, and sustained thermal/memory tuning on Xiaomi Pad 6.
+   - **Milestone 4C — `gameplay`:** World/vehicle archive streaming (`WORLD/USA1.DPC`, `DATAS/*.DPC`), shader/render pipeline, original-asset vehicle loading (`Param/VehiclesParam.tsc` `VehiclePP 0..678` + `clone.tsc` preserved as-is, ensuring accurate timestep/delta-time handling so physics/suspension fidelity is not skewed), and sustained thermal/memory tuning (benchmarked on Xiaomi Pad 6, portable across devices).
+   - **Milestone 4D (Post-Baseline Extensibility — Deferred):** Custom 3D model/mesh/texture replacement (`0x329ecce8` / `0x52f79f96` rig links / `0x57b1f99e`) and custom vehicle handling overrides (`VehiclePP 0..678`), enabled cleanly via non-hardcoded slot/override tables once Milestones 4A–4C render original assets reliably.
 5. **Document Architecture & Benchmarks:**
    - Memory footprint, throughput on Termux ARM64, and clean API documentation.
 
