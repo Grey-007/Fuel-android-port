@@ -159,3 +159,38 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Continue **Phase 2**: perform read-only extended header inspection (`0x40..0x800`+) across `.DPC` archives (`WORLD/`, `DATAS/`, `RTC/`) to map TOC/index structures and compression flags, and inspect headers of `.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, and shader/param files, updating `FILE_FORMATS.md`.
+
+---
+
+## Entry #004 — `2026-12-10T08:47:55Z` | Phase 3 (Step 3A): Bounded-Memory Container & Offset Scan
+
+### 1. Requested
+- Review Phase 2 header findings in `FILE_FORMATS.md` and `explanation.md`.
+- Execute Phase 3 (Step 3A): create `_tools/scan_containers.py` using chunked/seek-based read-only (`'rb'`) access (memory-safe for Xiaomi Pad 6 / Android ARM64) to examine container headers, entry counts, offsets, and compression/magic markers in the largest data files.
+- Run `_tools/scan_containers.py` on the largest archive(s), update `FILE_FORMATS.md`, append to `explanation.md`, and commit to Git.
+
+### 2. Commands & Actions Executed
+- **Reviewed:** `FILE_FORMATS.md` (lines 1–92) and `explanation.md` (lines 85–161).
+- **Created:**
+  - `_tools/scan_containers.py` — strictly read-only (`'rb'`) scanner using `seek()` + 2048-byte sector reads and 1 MiB bounded streaming chunks (`--scan-mb 8`) to dump Sector 0 non-zero runs, decode LE `uint32` fields in `0x40..0x1FF`, peek Sector 1 (`0x0800`) and the final 2048-byte sector, and scan for compression/container magic markers.
+- **Executed:**
+  - `python3 _tools/scan_containers.py --top 3 --scan-mb 8` (scanned `WORLD/USA1.DPC`, `DATAS/BIKE.DPC`, and `DATAS/QUAD.DPC`).
+- **Updated:**
+  - `FILE_FORMATS.md` — documented verified Sector 0 (`0x0000..0x07FF`) structure, 24-byte section/block records at `0x0120`, exact file-size field at `0x073C`, build path string at `0x0740`, Sector 1 unencrypted layout, and candidate zlib offsets.
+  - `plan.md` — recorded Step 3A completion under Phase 3 while preserving remaining Phase 2 format checks.
+  - `explanation.md` — appended Entry #004.
+
+### 3. Key Technical Findings
+- **Sector 0 (`0x0000..0x07FF`) Structure Across `USA1.DPC`, `BIKE.DPC`, `QUAD.DPC`:**
+  - `0x0100`: `1` (constant across all 3); `0x0104`: record count `N` (`5` in `USA1.DPC`, `2` in `BIKE.DPC`, `2` in `QUAD.DPC`).
+  - `0x0108`, `0x010C`, `0x0110`: three sector-aligned (`% 2048 == 0`) byte sizes/offsets; `0x0114..0x011F`: identical constants `272`, `380`, `253` across all 3 archives.
+  - `0x0120..`: `N` sequential **24-byte** records `(f0, f1_aligned, f2_raw, f3_off_or_size, f4_id, f5_zero)` where every record satisfies `f1_aligned == ceil(f2_raw / 2048) * 2048` and `f5_zero == 0`.
+  - `0x073C`: exact total archive byte size (`719,028,224` in `USA1.DPC`, `330,063,872` in `BIKE.DPC`, `288,565,248` in `QUAD.DPC`).
+  - `0x0740..0x0786`: ASCII build path `x:\Datas\$$$IncrediBuilder$$$\X##DATAS#_MASTER#OFFROAD_DATAS\Compil-PC\`, followed by `0x00` padding and 64 bytes of `0xFF` at `0x07C0..0x07FF`.
+- **Sector 1 (`0x0800+`) & Compression Markers:**
+  - Sector 1 starts unencrypted with a 16-byte header `(total, part_a, part_b, 0)` (`part_a + part_b == total`), followed at `0x0814` by Record 0's `f4_id`, and plain ASCII strings in `BIKE.DPC` (`V:LINK "ADD1" "BIKE_ALL_2_ADD1" DYN:1`).
+  - Tail sectors (`file_size - 2048`) contain high-entropy binary payloads; the first 8 MiB showed candidate `zlib` headers (`78 9c`, `78 da`, `78 01`) at non-aligned offsets (payload block boundaries vs false-positive byte pairs remain to be verified by parsing Sector 1+ TOC/block headers).
+- **Current Status:** Step 3A complete; zero original game files modified; RAM usage stayed bounded (`1 MiB` streaming chunks + `2048`-byte sector peeks).
+
+### 4. Next Step (According to `plan.md`)
+- Finish remaining **Phase 2** header checks (`RTC/*.DPC`, `.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, shaders) and advance **Phase 3 (Step 3B)**: map how Sector 0's 24-byte records index into Sector 1+ TOC/compressed blocks (verifying real `zlib` stream offsets vs false positives) in `_tools/dpc_inspect.py`.

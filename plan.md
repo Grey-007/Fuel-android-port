@@ -57,17 +57,18 @@
 ---
 
 ## Phase 3: Safe, Read-Only Unpacker & Parser Scripts (`_tools/`)
-**Status:** 🔒 **Locked (Blocked on Phase 2)**
+**Status:** 🔄 **In Progress — Step 3A Complete** (`_tools/scan_containers.py` implemented & verified on top 3 `.DPC` archives; remaining Phase 2 format headers and Step 3B parsers queued)
 
 ### Entry Criteria
-- Phase 2 complete with documented header/table structures in `FILE_FORMATS.md`.
+- Phase 2 `.DPC` header inspection completed for Sector 0 (`0x0000..0x07FF`); remaining Phase 2 formats (`.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, shaders, `RTC/*.DPC`) must be finalized before full Phase 3 completion.
 
 ### Objectives
 1. **Runtime Readiness:**
-   - Confirm or provision clean scripting/build runtime on Android ARM64 (e.g., Python 3 and/or C/C++ via `clang` if native streaming performance is required for multi-hundred-MiB `.DPC` files).
+   - Confirm or provision clean scripting/build runtime on Android ARM64 (e.g., Python 3 and/or C/C++ via `clang` if native streaming performance is required for multi-hundred-MiB `.DPC` files). *(Done: Python `3.14.10` + Clang `21.1.8` installed.)*
 2. **Create `_tools/` Architecture:**
    - Build modular, strictly read-only inspection and extraction tools inside `_tools/` (opening all inputs read-only, streaming large files in bounded memory, writing outputs only to `_extracted/` or `_output/`).
-   - Target tool modules (to be finalized based on Phase 2 findings):
+   - **Step 3A (Completed):** `_tools/scan_containers.py` — bounded-memory, seek/chunk-based container structure, 24-byte table, sector-offset, and magic-marker scanner.
+   - **Step 3B+ (Queued):**
      - `_tools/dpc_inspect.py` (or C/Python equivalent): read header, TOC/index, block metadata, and verify checksums/offsets without extracting.
      - `_tools/dpc_unpack.py`: selective or full read-only extraction into `_extracted/` with path-traversal sanitization (`..` guards).
      - `_tools/tsc_inspect` / `_tools/sdx_inspect` / `_tools/param_inspect`: parsers for configuration, text localization (`trtext/*.pc`), and audio/dialog containers.

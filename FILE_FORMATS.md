@@ -2,7 +2,7 @@
 
 > **Documentation Standard:** Only directly observed byte offsets, magic bytes, file counts, and sizes are recorded as verified facts. Any hypotheses or external references not yet verified against workspace files must be explicitly labeled **Hypothesis / Unverified**.
 >
-> **Current Status:** Phase 2 In Progress — Initial 64-byte header inspection completed on the top 5 largest non-executable data files (`.DPC` archives). Remaining `.DPC` extended headers (`0x40+`) and other file formats are queued next.
+> **Current Status:** Phase 3 (Step 3A — Read-Only Structure & Offset Scanner) completed on top 3 `.DPC` archives (`WORLD/USA1.DPC`, `DATAS/BIKE.DPC`, `DATAS/QUAD.DPC`). Sector 0 (`0x0000..0x07FF`) layout, 24-byte block/section table records, build-path metadata, and exact file-size field mapped. Remaining `.DPC` payload/TOC structures and other formats (`.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, shaders) queued next.
 
 ---
 
@@ -12,7 +12,7 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
 
 | Extension | Count | Total Bytes | Total Size | Primary Locations | Phase 2 Inspection Status |
 |---|---:|---:|---:|---|---|
-| `.dpc` / `.DPC` | 150 | 2,737,977,344 | 2611.14 MiB | `DATAS/`, `WORLD/`, `RTC/` | In Progress (64B header verified on top 5) |
+| `.dpc` / `.DPC` | 150 | 2,737,977,344 | 2611.14 MiB | `DATAS/`, `WORLD/`, `RTC/` | In Progress (Sector 0 & Sector 1 mapped on top 3) |
 | `.bik` | 22 | 810,547,684 | 773.00 MiB | `VIDEOS/720P/` | Pending (Priority 2) |
 | `.wav` | 13 | 482,050,706 | 459.72 MiB | `MUSIC/` | Pending (Priority 2) |
 | `.sdx` | 6 | 53,037,956 | 50.58 MiB | `MUSIC/DIALOG/` | Pending (Priority 2) |
@@ -70,7 +70,29 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
 - **Container & Compression Observations:**
   - **2048-byte (`0x800`) Alignment:** All 5 inspected `.DPC` archives have exact integer-multiple sizes of `2048` bytes (consistent with optical/block sector alignment).
   - **Unencrypted Header Banner:** The first 64 bytes are plain ASCII + null padding with no compression magic bytes (`zlib`, `LZO`, `LZMA`, etc.) visible in `0x00..0x3F`.
-  - **Extended Header & TOC (`0x40+`):** Pending next Phase 2 inspection step (`0x40..0x800`+, TOC offsets, block counts, compression flags, and `RTC/*.DPC` comparison).
+  - **Extended Header & TOC (`0x40+` — Verified via `_tools/scan_containers.py` on `WORLD/USA1.DPC`, `DATAS/BIKE.DPC`, `DATAS/QUAD.DPC`):**
+  - **Sector 0 (`0x0000..0x07FF`, 2048 bytes):**
+    - `0x0000..0x0036` (55 bytes): Engine/version ASCII banner (`"v1.381.67.09 - Asobo Studio - Internal Cross Technology"`).
+    - `0x0037..0x00FF` (201 bytes): Zero-fill (`0x00`).
+    - `0x0100..0x011F` (32 bytes, 8 × LE `uint32`):
+      - `0x0100`: `1` across all 3 archives.
+      - `0x0104`: Record count `N` (`5` in `USA1.DPC`, `2` in `BIKE.DPC`, `2` in `QUAD.DPC`).
+      - `0x0108`, `0x010C`, `0x0110`: Sector-aligned (`% 2048 == 0`) byte sizes/offsets (`0x01195800`, `0x0070b000`, `0x03825000` in `USA1`; `0x00051000`, `0x00043800`, `0x0006d800` in `BIKE`; `0x00050800`, `0x00047800`, `0x0008b800` in `QUAD`).
+      - `0x0114..0x011F`: Constants `272` (`0x110`), `380` (`0x17c`), `253` (`0xfd`) across all 3 archives.
+    - `0x0120..`: `N` sequential **24-byte** records (6 × LE `uint32` fields `(f0, f1_aligned, f2_raw, f3_off_or_size, f4_id, f5_zero)`), zero-padded afterward through `0x071F`:
+      - Verified arithmetic invariants across all inspected records: `f1_aligned == ceil(f2_raw / 2048) * 2048`, and `f5_zero == 0`.
+      - Example (`USA1.DPC`, `N=5`): records at `0x0120`, `0x0138`, `0x0150`, `0x0168`, `0x0180`; Record 0 has `f0=3`, `f1_aligned=0x01113800`, `f2_raw=0x0111307a`, `f3=0`, `f4_id=0x958985f8`.
+      - Example (`BIKE.DPC`, `N=2`): Record 0 has `f0=2173`, `f1_aligned=0x00050800`, `f2_raw=0x000501d9`, `f3=0x00000800`, `f4_id=0xd5fe72ea`; Record 1 has `f0=2011`, `f1_aligned=0x0001d000`, `f2_raw=0x0001cb76`, `f3=0x00026800`, `f4_id=0x4852b039`.
+    - `0x0720..0x073F` (8 × LE `uint32`): Archive summary counts/offsets; **`0x073C` stores the exact total archive byte size** (`0x2adb8000` = `719,028,224` in `USA1.DPC`, `0x13ac6000` = `330,063,872` in `BIKE.DPC`, `0x11332800` = `288,565,248` in `QUAD.DPC`).
+    - `0x0740..0x0786`: ASCII build path `"x:\Datas\$$$IncrediBuilder$$$\X##DATAS#_MASTER#OFFROAD_DATAS\Compil-PC\"`, zero-padded through `0x07BF`.
+    - `0x07C0..0x07FF` (64 bytes): `0xFF` padding.
+  - **Sector 1 (`0x0800+`):**
+    - Begins unencrypted: `0x0800..0x080F` holds `(total, part_a, part_b, 0)` where `part_a + part_b == total` (`USA1`: `98 + 764 = 862`; `BIKE`: `4 + 41 = 45`; `QUAD`: `226 + 0 = 226`).
+    - `0x0814..0x0817` matches Record 0's `f4_id` (`0x958985f8` in `USA1`, `0xd5fe72ea` in `BIKE`, `0x466fb4c2` in `QUAD`).
+    - `BIKE.DPC` contains plain ASCII link strings at `0x0820+` (`V:LINK "ADD1" "BIKE_ALL_2_ADD1" DYN:1`).
+  - **Compression & Payload Observations:**
+    - Tail sectors (`file_size - 2048`) contain high-entropy binary data.
+    - Bounding-scan of the first 8 MiB detected candidate `zlib` headers (`78 9c`, `78 da`, `78 01`) at non-aligned byte offsets (e.g., `0x7d88` in `USA1`, `0x53b7e` in `BIKE`, `0x2010e` in `QUAD`); **Hypothesis / Unverified:** exact per-block compression boundaries vs false-positive byte pairs must be verified by parsing the Sector 1+ block headers and `f1_aligned`/`f3` offset tables in Step 3B. *(Note: `"BIK"` hit at `0x82f` in `BIKE.DPC` was confirmed to be a substring of ASCII `"BIKE_ALL_2_ADD1"`, not a Bink video stream.)*
 
 ### 2.2 `.bik` Video Containers (`VIDEOS/720P/`)
 - **Status:** `TBD (Phase 2)`
