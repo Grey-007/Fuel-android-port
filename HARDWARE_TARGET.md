@@ -28,12 +28,13 @@
   - Keep unpacked scratch output (`_extracted/`, `_output/`) selective during testing to avoid unnecessary flash wear and multi-gigabyte storage bloat on mobile storage.
 - **ARM64 Native & Python Performance:**
   - Termux `aarch64` now has **Python 3.14.10** and **Clang 21.1.8 / LLD** available, allowing fast prototyping in Python and native `aarch64` C/C++ acceleration for heavy decompression/checksum loops in Phase 3/4.
-- **Thermal Sustainability:**
-  - Snapdragon 870 is passively cooled in a tablet chassis; avoid unbounded multi-threaded busy loops during batch archive scans or shader/asset conversions—prefer single-pass streaming and configurable worker caps.
+- **Thermal Sustainability, Build Caching & CI Offload:**
+  - Snapdragon 870 is passively cooled in a tablet chassis; avoid unbounded multi-threaded busy loops during batch archive scans or large native builds.
+  - Enable compiler/object caching (`ccache` / incremental object caches) for local iteration, and offload heavy ARM64 compilation or large Ghidra/recompilation workloads to **CI / GitHub Actions** when tablet RAM (6–8 GB LPDDR5) or thermal headroom is a bottleneck.
 
 ### 2.2 Rendering, Shaders, Textures & Display Constraints (Phase 4 Prototypes)
 - **Adreno 650 GPU & Driver Behavior:**
-  - Adreno 650 uses a **tile-based deferred renderer (TBDR)** architecture (GMEM tile memory). Prototypes targeting Vulkan / OpenGL ES on Adreno 650 must respect TBDR best practices: avoid unnecessary render-target loads/stores/clears mid-pass, minimize heavy full-screen multi-pass overdraw, and handle Adreno shader compiler quirks conservatively (explicit precision qualifiers in GLSL/ESSL, clean SPIR-V/GLSL translation when analyzing legacy PC DX9 `.vhl`/`.phl`/`.psh` shaders).
+  - Adreno 650 uses a **tile-based deferred renderer (TBDR)** architecture (GMEM tile memory). Once `FUEL.exe`'s exact DirectX version is verified in Phase 2, any chosen graphics backend targeting Vulkan / OpenGL ES on Adreno 650 must respect TBDR best practices: avoid unnecessary render-target loads/stores/clears mid-pass, minimize heavy full-screen multi-pass overdraw, and handle Adreno shader compiler quirks conservatively (explicit precision qualifiers in GLSL/ESSL, clean SPIR-V/GLSL translation when converting legacy PC `.vhl`/`.phl`/`.psh` shaders).
   - **Texture Compression & Memory Footprint:** PC `.DPC` textures (likely DXT/BCn or uncompressed formats—to be verified in Phase 2/3) must be evaluated against Adreno 650 hardware support (ASTC / ETC2 / BCn support via Vulkan/GLES extensions) and kept within mobile VRAM/RAM budgets.
 - **16:10 `2880 × 1800` Display & 144 Hz Refresh:**
   - The 2009 PC release targets 4:3 / 16:9 / 16:10 PC displays (`GameTsc/Interface/`, HUD/FOV parameters). Any UI/viewport or asset-preview prototype must handle **16:10 (`1.6:1`) aspect ratio** cleanly without stretching or clipping HUD elements.

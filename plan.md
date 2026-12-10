@@ -8,6 +8,14 @@
 
 ---
 
+## Core Architectural Principles (Cross-Phase Strategy)
+1. **Reuse Existing Tooling & Ghidra Analysis:** Leverage existing recompilation frameworks (such as `recomp-kit` / proven Win32 shim patterns) and **Ghidra** for static binary/function analysis (`FUEL.exe`, `binkw32.dll`, `xlive.dll`) rather than reimplementing infrastructure from scratch.
+2. **DirectX Version Identification & Adreno 650 Backend Target:** Determine the exact DirectX API version and shader model used by `FUEL.exe` / `shaders/*`, then select and target a matching graphics backend suited to **Adreno 650** (TBDR Vulkan / OpenGL ES) and the **16:10 (`2880×1800`, up to `144 Hz`)** display.
+3. **Build/Object Caching & CI Offload:** Use persistent build/object caching (`ccache` / incremental artifacts) and offload heavy ARM64 compilation or large Ghidra/recompilation jobs to remote **CI / GitHub Actions** when the Xiaomi Pad 6's shared 6–8 GB LPDDR5 RAM or passive thermal envelope becomes a bottleneck.
+4. **Incremental Bring-Up Milestones (`entrypoint -> menu -> gameplay`):** Sequence execution milestones strictly incrementally — **`entrypoint` → `menu` → `gameplay`** — resolving missing Win32/runtime blockers one by one as actually encountered rather than implementing every Windows API upfront.
+
+---
+
 ## Phase 1: Read-Only Directory & File-Extension Inventory
 **Status:** ✅ **Completed** (`2026-12-10`)
 
@@ -44,6 +52,7 @@
      - **`.wav` & `.sdx` audio files** (`MUSIC/*.wav` — 13 files, 459.72 MiB; `MUSIC/DIALOG/*.sdx` — 6 files, 50.58 MiB): check RIFF/WAVE vs custom headers or packed stream tables.
      - **`.tsc` script/config files** (`clone.tsc`, `resrce.tsc`, `GameTsc/Story/*`, `GameTsc/Interface/*` — 231 files, 9.17 MiB): determine whether plain text, tokenized, or compressed/encrypted.
      - **Shader & param files** (`shaders/*.phl`, `*.vhl`, `*.h`, `*.psh`; `Param/*`, `WORLD/` non-DPC files, `AutoMesh/`, `trtext/*.pc`, root `dfe`, `DftMap.map`, `FUEL.exe.cfg`, `setup.cfg`).
+     - **Executable PE / DirectX Survey (Read-Only):** Inspect `FUEL.exe` imports/sections (and cross-reference with Ghidra) to identify the exact DirectX version, Win32 API surface, and audio/input dependencies (`xlive.dll`, `binkw32.dll`, etc.).
 3. **Cross-File Header Comparison:**
    - Compare headers across multiple `.DPC` files (`WORLD/` vs `DATAS/` vs `RTC/`) to detect format variants, alignment boundaries (e.g., 2048-byte sector alignment), or encryption/compression flags.
 4. **Update `FILE_FORMATS.md` & `explanation.md`:**
@@ -93,13 +102,19 @@
 - Phase 3 tools verified and reliable across target archive formats.
 
 ### Objectives
-1. **Define Clean Module Boundaries:**
-   - Separate format parsing libraries (pure data/stream readers) from CLI tools, asset indexers, and any Android ARM64 viewer/conversion prototypes.
-2. **Build Prototype Components:**
-   - Unified asset catalog/index builder (mapping logical asset paths across `.DPC` archives, `.tsc` scripts, and localization/shader tables).
-   - ARM64-friendly streaming asset reader / converter prototypes (e.g., audio/texture/metadata inspection or conversion pipelines into standard open formats in `_output/`).
-   - **Adreno 650 & `2880×1800` (16:10, up to 144 Hz) Alignment:** Ensure any shader/texture analysis, UI/HUD aspect-ratio handling, resolution scaling (`2880×1800` native / 16:10 scaled modes), and frame-pacing choices explicitly respect Adreno 650 TBDR behavior and Snapdragon 870 thermal/memory limits per [HARDWARE_TARGET.md](HARDWARE_TARGET.md).
-3. **Document Architecture & Benchmarks:**
+1. **Define Clean Module Boundaries & Reuse Existing Tooling:**
+   - Separate format parsing libraries (pure data/stream readers) from CLI tools, asset indexers, and any Android ARM64 runtime/recompilation shims.
+   - Reuse **Ghidra** binary analysis outputs and existing recompilation / Win32 shim tooling (`recomp-kit` patterns) rather than writing monolithic custom emulators or implementing unused Win32 APIs upfront.
+2. **Graphics Backend & Hardware Alignment (Adreno 650 + `2880×1800` 16:10):**
+   - Map the verified DirectX version identified in Phase 2 to a clean graphics backend for **Adreno 650** (respecting TBDR tile memory, precision qualifiers, and supported compressed texture formats).
+   - Ensure UI/HUD aspect-ratio handling (`16:10`), resolution scaling (`2880×1800` native and 16:10 scaled modes), and frame-pacing choices (`60/72/120/144 Hz` divisors) respect Snapdragon 870 thermal and memory limits per [HARDWARE_TARGET.md](HARDWARE_TARGET.md).
+3. **Build Caching & CI Offload:**
+   - Enable compiler/object caching (`ccache` / `build/` cache dirs, ignored in `.gitignore`) for fast iterative builds, and structure ARM64 native build pipelines so heavy C/C++ or recompilation builds can be offloaded to **CI / GitHub Actions** when tablet RAM/thermals are constrained.
+4. **Incremental Integration Milestones (`entrypoint -> menu -> gameplay`):**
+   - **Milestone 4A — `entrypoint`:** Minimal startup, CRT/Win32 initialization, archive mount/file-I/O hooks, and logging; fix only immediate startup blockers.
+   - **Milestone 4B — `menu`:** Graphics backend context + 16:10 surface bring-up, input/UI (`LMENU.DPC`, `GameTsc/Interface/`), and audio/video stubs; fix blockers incrementally.
+   - **Milestone 4C — `gameplay`:** World/vehicle archive streaming (`WORLD/USA1.DPC`, `DATAS/*.DPC`), shader/render pipeline, and sustained thermal/memory tuning on Xiaomi Pad 6.
+5. **Document Architecture & Benchmarks:**
    - Memory footprint, throughput on Termux ARM64, and clean API documentation.
 
 ### Exit Criteria

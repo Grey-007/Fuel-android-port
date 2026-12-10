@@ -231,3 +231,34 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Finish remaining **Phase 2** header surveys (`RTC/*.DPC`, `.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, shaders) and advance **Phase 3 (Step 3C)**: identify the custom LZ codec used in `.DPC` `comp_size != 0` objects and inspect texture/mesh `class_crc` payloads for Adreno 650 compatibility planning.
+
+---
+
+## Entry #006 — `2026-12-10T08:58:23Z` | Architectural Principles Locked into `plan.md` & `HARDWARE_TARGET.md`
+
+### 1. Requested
+- Update `plan.md` (and `HARDWARE_TARGET.md`) to lock in four core architectural principles alongside our asset/format phases:
+  1. Reuse existing recompilation tooling (`recomp-kit` / Win32 shim patterns) and **Ghidra** for binary/function analysis rather than building everything from scratch.
+  2. Identify the game's DirectX version and target a suitable graphics backend for **Adreno 650** and the **16:10 (`2880×1800`)** display.
+  3. Use build/object caching and offload heavy ARM64 compilation/builds (e.g., via **CI / GitHub Actions**) when tablet memory/compute is a bottleneck.
+  4. Structure milestones incrementally (**`entrypoint` → `menu` → `gameplay`**), fixing runtime blockers one by one instead of implementing every Windows API upfront.
+- Verify `git status` shows no large binaries or `_extracted_samples/` tracked, log to `explanation.md`, and commit the updated `.md` files to Git.
+
+### 2. Commands & Actions Executed
+- **Reviewed:** `plan.md` (lines 1–107) and `HARDWARE_TARGET.md` (lines 1–40).
+- **Updated `plan.md`:**
+  - Added a top-level **Core Architectural Principles** section capturing tooling/Ghidra reuse, DirectX detection + Adreno 650 / 16:10 backend selection, build/object caching + CI/GitHub Actions offload, and incremental `entrypoint → menu → gameplay` bring-up.
+  - Added read-only PE / DirectX API survey to Phase 2 objectives.
+  - Restructured Phase 4 objectives around `recomp-kit`/Ghidra reuse, Adreno 650 graphics backend + `2880×1800` `16:10` alignment, `ccache`/CI offload, and explicit Milestones 4A (`entrypoint`), 4B (`menu`), and 4C (`gameplay`).
+- **Updated `HARDWARE_TARGET.md`:**
+  - Added build/object caching + CI/GitHub Actions offload guidance under thermal/compute sustainability, and removed an unverified DX9 assumption in favor of verifying `FUEL.exe`'s DirectX version in Phase 2.
+- **Verified `git status -u`:** confirmed only `plan.md`, `HARDWARE_TARGET.md`, and `explanation.md` appear as modified; all original binaries, archives, and `_extracted_samples/` remain ignored.
+- **Updated `explanation.md`:** appended Entry #006.
+
+### 3. Key Findings & Current Status
+- All four architectural constraints are now codified in `plan.md` and `HARDWARE_TARGET.md` while keeping the strict read-only Phase 2/3 pipeline intact.
+- Working tree tracks zero original game binaries or extracted artifacts.
+- **Current Status:** Phase 2 & Phase 3 (Steps 3A–3B complete); zero original game files modified.
+
+### 4. Next Step (According to `plan.md`)
+- Continue **Phase 2 / Phase 3**: inspect `FUEL.exe` (read-only PE headers/imports to confirm exact DirectX version and Win32/DLL dependencies) and complete remaining Phase 2 format headers (`.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, shaders) alongside identifying the `.DPC` custom LZ codec (Step 3C).
