@@ -98,7 +98,7 @@
 ---
 
 ## Phase 4: Modular Prototype & Integration Architecture (Android ARM64)
-**Status:** ✅ **Baseline Complete (Milestones 4A `entrypoint`, 4B `menu` & 4C `gameplay` Complete)** (`fuel_gameplay_harness`, bounded `StreamingPool` world/vehicle `.DPC` streaming, `VehiclesParam.tsc` `VehiclePP 0..678` + `clone.tsc` fixed-timestep physics, `DINPUT8`/`XINPUT1_3`/`WINMM` input/timer shims, and 3D scene preview built & benchmarked natively on ARM64; Milestone 4D `extensibility` deferred)
+**Status:** ✅ **Completed (Milestones 4A `entrypoint`, 4B `menu`, 4C `gameplay` & 4D `extensibility` Verified)** (`fuel_ext_harness`, live `dlopen` Vulkan physical device/feature probe on `Adreno (TM) 650`, data-driven vehicle clone/`VehiclePP` overrides, `0x329ecce8`/`0x52f79f96` mesh/rig diagnostics, and Ghidra-aligned Win32 thunk summary verified natively on ARM64 + CI)
 
 ### Entry Criteria
 - Phase 3 tools verified and reliable across target archive formats. *(Satisfied.)*
@@ -116,7 +116,7 @@
    - **Milestone 4A — `entrypoint` (Completed):** Minimal startup, CRT/Win32 initialization, portable case-insensitive archive mount/file-I/O hooks, native C11 `.DPC` + Asobo LZSS reader, portable UI viewport scaler, `CMakeLists.txt` (`ccache`), and GitHub Actions CI offload (`.github/workflows/build.yml`); verified natively on `aarch64` Android (`test_fuel_core` & `fuel_entrypoint` passing in `6 ms`).
    - **Milestone 4B — `menu` (Completed):** Capability-driven D3D9 → Vulkan / GLES graphics context (`include/fuel_gfx.h`, `src/gfx/gfx_context.c`) with headless RGBA8 fallback + software BC1 (`DXT1`) decoder, portable `1280×720` virtual-canvas scaler (`src/core/tsc_menu.c`, `src/core/shader_loader.c`, `src/core/dpc_objects.c`) wired to `shaders/base.vhl`/`base.phl`, `DATAS/LMENU.DPC`, and `GameTsc/Interface/*.tsc`, plus minimal `binkw32`/`DSOUND`/`xlive` stubs (`src/shim/win32_menu_stubs.c`); verified natively on `aarch64` (`test_fuel_menu`, `fuel_menu_harness` at `2880×1800` headless & `1920×1080` `vulkan` auto-probe).
    - **Milestone 4C — `gameplay` (Completed):** Bounded `StreamingPool` streaming (`src/core/streaming_pool.c`) verified against `WORLD/USA1.DPC` (`off=0x3825800`, streaming LZSS-compressed `0x57b1f99e` world textures) & `DATAS/BIKE.DPC` (`off=0x6e000`, `0x329ecce8` pool buffers), original vehicle parameter & clone loaders (`Param/VehiclesParam.tsc` `83` vehicles `VehiclePP 0..678` + `clone.tsc` `1,455` `cloneclass` rules) with `60 Hz` fixed-timestep physics (`src/core/vehicle_param.c`, parity verified between `60 Hz` and `144 Hz` frames), `DINPUT8`/`XINPUT1_3`/`WINMM` input/timer shims (`src/shim/win32_gameplay_stubs.c`), and perspective 3D preview pass (`src/gfx/scene_3d.c`) with configurable resolution scaling (`res_scale=0.75`/`1.0`, `86 ms` / `104 ms` for 180 frames at `2880×1800`).
-   - **Milestone 4D (Post-Baseline Extensibility — Deferred / Next Optional):** Custom 3D model/mesh/texture replacement (`0x329ecce8` / `0x52f79f96` rig links / `0x57b1f99e`) and custom vehicle handling overrides (`VehiclePP 0..678`), enabled cleanly via non-hardcoded slot/override tables alongside live Vulkan swapchain/native surface presentation.
+   - **Milestone 4D — `extensibility` (Completed):** Live header-free Vulkan `dlopen` physical device & feature probe (`src/gfx/vulkan_probe.c` — confirmed `Adreno (TM) 650` `Vulkan 1.1.128`, `vendor=0x5143`, `dev=0x6050002`, `BC=no`, `ETC2=yes`, `ASTC=yes` with safe headless CI fallback), non-destructive data-driven override manifest (`src/core/asset_override.c` supporting `swap_object`, `clone_vehicle`, and `override_pp`), `0x329ecce8`/`0x52f79f96` mesh/rig diagnostics (`src/core/mesh_inspect.c`), and Ghidra-aligned Win32 thunk readiness lookup (`src/shim/recomp_dispatch.c`); verified with `test_fuel_ext` & `fuel_ext_harness`.
 5. **Document Architecture & Benchmarks:**
    - Memory footprint, throughput on Termux ARM64, and clean API documentation.
 
@@ -124,3 +124,4 @@
 - [x] Clean modular library + Milestone 4A `entrypoint` prototype verified on Android ARM64.
 - [x] Milestone 4B `menu` graphics context abstraction, HLSL/DPC/Interface menu harness, and `binkw32`/`DSOUND`/`xlive` stubs verified on Android ARM64.
 - [x] Milestone 4C `gameplay` runtime bring-up, benchmarks, and final `explanation.md` entry committed.
+- [x] Milestone 4D `extensibility` live Vulkan GPU feature query, non-destructive override system, and mesh/rig diagnostics verified on Android ARM64.

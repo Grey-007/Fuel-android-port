@@ -677,3 +677,39 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Baseline Phase 1–4 milestones (`entrypoint` → `menu` → `gameplay`) are complete; optional next step is **Milestone 4D** (data-driven mesh/texture swapping + live Android/Vulkan swapchain surface presentation & Ghidra-guided Win32 binary recompilation hooks).
+
+
+---
+
+## Entry #020 — `2026-12-10T10:44:24Z` | Phase 4 (Milestone 4D — `extensibility`): Live Vulkan Adreno 650 Probe, Data-Driven Vehicle/Object Overrides & Mesh/Rig Inspection
+
+### 1. Requested
+- Proceed to **Milestone 4D (`extensibility`)** per `plan.md`: implement non-hardcoded model/texture/handling override support (`swap_object`, `clone_vehicle`, `override_pp`), `.DPC` `0x329ecce8`/`0x52f79f96` diagnostics, Ghidra-aligned Win32 thunk summary, and real Vulkan `dlopen` physical device & feature inspection.
+
+### 2. Commands & Actions Executed
+- **Inspected `DATAS/BIKE.DPC` mesh & rig bytes (read-only):**
+  - Examined StreamingPool `0x329ecce8` sector `0x1df01` (`obj=0xe10f84ec`, `92,242` B packed `int16_t` vertex coordinates) and Block 0 `0x52f79f96` rig descriptor headers (`obj=0xd5fe72ea`).
+- **Created:**
+  - `include/fuel_ext.h` & `src/gfx/vulkan_probe.c` — header-free Vulkan 1.0 `dlopen` (`libvulkan.so.1`/`libvulkan.so`) `VkInstance` + `vkEnumeratePhysicalDevices` + `vkGetPhysicalDeviceProperties`/`Features`/`QueueFamilyProperties` probe (with clean non-fatal fallback on headless/CI hosts).
+  - `src/core/asset_override.c` — non-destructive external manifest parser & resolver (`swap_object`, `clone_vehicle`, `override_pp`) that deep-copies base `FuelVehicleSlot` records without mutating `Param/VehiclesParam.tsc` or `.DPC` files.
+  - `src/core/mesh_inspect.c` — read-only `0x329ecce8` `int16_t` triplet / CRC32 diagnostics and `0x52f79f96` rig `V:`/`WHEEL`/`SUSP` descriptor counter.
+  - `src/shim/recomp_dispatch.c` — Win32 thunk lookup (`fuel_recomp_lookup_thunk`) & per-stage readiness summary (`4A`/`4B`/`4C`).
+  - `src/main_ext.c` (`fuel_ext_harness`) & `tests/test_ext.c` (`test_fuel_ext`).
+- **Updated:**
+  - `CMakeLists.txt`, `.github/workflows/build.yml`, `plan.md` (marked Phase 4 / Milestone 4D Completed), `README.md`, and `explanation.md` (Entry #020).
+- **Compiled & Verified on ARM64 (`clang 21.1.8` `-std=c11 -Wall -Wextra -Werror -pedantic -O2`):**
+  - Built all 8 C11 targets cleanly with zero warnings.
+  - Executed `./build/test_fuel_core .`, `./build/test_fuel_menu .`, `./build/test_fuel_gameplay .`, `./build/test_fuel_ext .`, `./build/fuel_ext_harness .`, and `python3 -m py_compile _tools/*.py`.
+
+### 3. Key Findings & Verification Results
+- **Live Xiaomi Pad 6 Hardware Vulkan Probe Verified:**
+  - `Vulkan GPU: 'Adreno (TM) 650' api=1.1.128 vendor=0x5143 dev=0x6050002 queues=3 (BC=no ETC2=yes ASTC=yes)` — confirming Adreno 650 does **not** expose `textureCompressionBC` in Vulkan, validating our software `BC1` → `RGBA8`/ASTC fallback path on real silicon.
+- **Mesh/Rig & Non-Destructive Override Verification:**
+  - `BIKE.DPC Block 0`: `94` rig descriptors (`0x52f79f96`), `31` with `WHEEL` tags; pool `0x1df01` (`0xe10f84ec`): `92,242` B (`15,373` `int16` triplets, `CRC32=0x31616f82`).
+  - Cloned & tuned `CUSTOM_DUNE_PRO` (`1180 kg` vs untouched `MESH_ID_MUSCLE_ROAD_6` `1500 kg`), yielding `35.17 m/s` vs `29.93 m/s` after `3.0s`.
+  - Win32 Shims Readiness: `4A=8/8 | 4B=6/7 | 4C=1/1`.
+- All 4 unit test suites (`test_fuel_core`, `test_fuel_menu`, `test_fuel_gameplay`, `test_fuel_ext`) and all Python `_tools/*.py` syntax checks passed.
+- **Current Status:** Phase 1–4 (`entrypoint` → `menu` → `gameplay` → `extensibility`) Complete; zero original game files modified.
+
+### 4. Next Step
+- Ready for future Android APK/ANativeWindow Vulkan swapchain integration and Ghidra static-analysis function-level Win32 recompilation hooks against `FUEL.exe`.

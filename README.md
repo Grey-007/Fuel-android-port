@@ -16,7 +16,7 @@ Clean-room, **strictly read-only** asset analysis tools, reverse-engineered form
 | **Phase 4 — Milestone 4A (`entrypoint`)** | Completed | Portable C11 core library, Sector 0 `.DPC` + LZSS reader, UI scaler, CI |
 | **Phase 4 — Milestone 4B (`menu`)** | Completed | D3D9 → Vulkan/GLES/Headless context, BC1 decoder, `LMENU.DPC` + HLSL/UI harness, `binkw32`/`DSOUND`/`xlive` stubs |
 | **Phase 4 — Milestone 4C (`gameplay`)** | Completed | StreamingPool/`.DPC` world streaming, 3D scene pass, `VehiclesParam.tsc` / `clone.tsc` timestep-faithful loading, input shims |
-| **Phase 4 — Milestone 4D (`extensibility`)** | Deferred | Post-baseline data-driven mesh/texture swapping & custom handling overrides |
+| **Phase 4 — Milestone 4D (`extensibility`)** | Completed | Live Vulkan `dlopen` GPU/feature probe (`Adreno 650` verified), data-driven `swap_object`/`clone_vehicle`/`override_pp`, mesh/rig inspection |
 
 Full milestone checklists and running engineering logs live in [`plan.md`](plan.md) and [`explanation.md`](explanation.md).
 
@@ -82,18 +82,21 @@ Detailed offsets, class CRCs, and container layouts are documented in [`FILE_FOR
 │   ├── fuel_core.h               # .DPC Sector 0 + LZSS, viewport math, Win32 path resolver, shim registry
 │   ├── fuel_gfx.h                # D3D9->Vulkan/GLES/Headless graphics context, BC1 decoder, offscreen FB
 │   ├── fuel_menu.h               # Block 0 .DPC loader, HLSL inspector, Interface .tsc parser, 4B stubs
-│   └── fuel_gameplay.h           # StreamingPool reader, VehiclesParam/clone loaders, 60Hz sim, 4C input shims
+│   ├── fuel_gameplay.h           # StreamingPool reader, VehiclesParam/clone loaders, 60Hz sim, 4C input shims
+│   └── fuel_ext.h                # Vulkan dlopen GPU probe, override manifest, 0x329ecce8/0x52f79f96 & recomp dispatch
 ├── src/
-│   ├── core/                     # Archive, LZSS, StreamingPool, vehicle params, shader & menu modules
-│   ├── gfx/                      # Capability probe, BC1 decoder, 2D compositor & 3D scene pass
-│   ├── shim/                     # Incremental Win32/runtime shims (4A + 4B media + 4C DINPUT8/XINPUT/WINMM)
+│   ├── core/                     # Archive, LZSS, StreamingPool, vehicle params, overrides, shader & mesh modules
+│   ├── gfx/                      # Capability probe, Vulkan GPU probe, BC1 decoder, 2D compositor & 3D scene pass
+│   ├── shim/                     # Incremental Win32/runtime shims (4A + 4B + 4C + recomp dispatch registry)
 │   ├── main_entrypoint.c         # Milestone 4A verification CLI
 │   ├── main_menu.c               # Milestone 4B menu UI & shader harness CLI
-│   └── main_gameplay.c           # Milestone 4C world streaming & fixed-timestep gameplay CLI
+│   ├── main_gameplay.c           # Milestone 4C world streaming & fixed-timestep gameplay CLI
+│   └── main_ext.c                # Milestone 4D GPU probe, override A/B physics & mesh/rig CLI
 └── tests/
     ├── test_core.c               # Core unit + DATAS/LMENU.DPC verification tests
     ├── test_menu.c               # Graphics caps, BC1, HLSL, Interface .tsc & Milestone 4B stub tests
-    └── test_gameplay.c           # StreamingPool, 83 vehicles/cloneclass, 60 vs 144Hz parity & 3D pass tests
+    ├── test_gameplay.c           # StreamingPool, 83 vehicles/cloneclass, 60 vs 144Hz parity & 3D pass tests
+    └── test_ext.c                # Live Vulkan probe (headless-safe), override rules, mesh/rig & thunk tests
 ```
 
 ---
@@ -130,6 +133,10 @@ clang -std=c11 -Wall -Wextra -Werror -pedantic -O2 -Iinclude \
   -o build/fuel_gameplay_harness -lm -ldl
 
 clang -std=c11 -Wall -Wextra -Werror -pedantic -O2 -Iinclude \
+  src/core/*.c src/gfx/*.c src/shim/*.c src/main_ext.c \
+  -o build/fuel_ext_harness -lm -ldl
+
+clang -std=c11 -Wall -Wextra -Werror -pedantic -O2 -Iinclude \
   src/core/*.c src/gfx/*.c src/shim/*.c tests/test_core.c \
   -o build/test_fuel_core -lm -ldl
 
@@ -140,6 +147,10 @@ clang -std=c11 -Wall -Wextra -Werror -pedantic -O2 -Iinclude \
 clang -std=c11 -Wall -Wextra -Werror -pedantic -O2 -Iinclude \
   src/core/*.c src/gfx/*.c src/shim/*.c tests/test_gameplay.c \
   -o build/test_fuel_gameplay -lm -ldl
+
+clang -std=c11 -Wall -Wextra -Werror -pedantic -O2 -Iinclude \
+  src/core/*.c src/gfx/*.c src/shim/*.c tests/test_ext.c \
+  -o build/test_fuel_ext -lm -ldl
 ```
 
 ### Running Runtime Verification & Harnesses
@@ -151,6 +162,7 @@ Point binaries to your **read-only** PC `FUEL` directory (`<asset_root>`, e.g. `
 ./build/test_fuel_core .
 ./build/test_fuel_menu .
 ./build/test_fuel_gameplay .
+./build/test_fuel_ext .
 
 # Milestone 4A: archive/LZSS & entrypoint checks
 ./build/fuel_entrypoint .
@@ -164,6 +176,9 @@ Point binaries to your **read-only** PC `FUEL` directory (`<asset_root>`, e.g. `
 # Milestone 4C: world/vehicle StreamingPool + fixed-timestep physics + 3D pass
 ./build/fuel_gameplay_harness . --width 2880 --height 1800 --res-scale 0.75 --frames 180 --backend headless --dump-ppm _output/gameplay_2880x1800.ppm
 ./build/fuel_gameplay_harness . --width 2880 --height 1800 --res-scale 1.0 --frames 180 --backend auto
+
+# Milestone 4D: live Vulkan GPU capability probe, non-destructive clone/override A/B & mesh/rig stats
+./build/fuel_ext_harness .
 ```
 
 ### Python Read-Only Inspection Tools (`_tools/`)
