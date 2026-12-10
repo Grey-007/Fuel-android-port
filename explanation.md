@@ -83,3 +83,46 @@
 
 ### 4. Next Step (According to `plan.md`)
 - **Phase 2: Binary Header & Magic-Byte Inspection** — verify available hex/byte inspection tools (`od`, `hexdump`, `xxd`, `strings`, `dd`) and perform strictly read-only header/magic-byte inspections on `.DPC` archives (`WORLD/`, `DATAS/`, `RTC/`), `.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, and shader/param files, documenting verified structures in `FILE_FORMATS.md`.
+
+---
+
+## Entry #002 — `2026-12-10T08:42:00Z` | Phase 2 (Step 1): Header & Magic-Byte Inspection of Top 5 Data Files
+
+### 1. Requested
+- Verify `git status` and confirm `plan.md`, `explanation.md`, and `.gitignore` are in place with large game files ignored.
+- Begin Phase 2: create `_tools/inspect_headers.py` to open the 5 largest non-executable data files in read-only mode (`'rb'`) and print each file's size, first 64 bytes (hex & ASCII), and any repeating 4-byte or 8-byte header patterns.
+- Run `_tools/inspect_headers.py`, document observed header bytes and container/compression patterns in `FILE_FORMATS.md`, append to `explanation.md`, and commit `FILE_FORMATS.md`, `explanation.md`, and `_tools/inspect_headers.py`.
+
+### 2. Commands & Actions Executed
+- **Git & environment verification:**
+  - `git status -s && ls -l plan.md explanation.md .gitignore && command -v python3 python || true` (confirmed clean working tree and docs present; Python was not yet installed).
+  - `ls -d /data/data/com.termux/files/usr/bin/*python* ...` and `apt-cache policy python` (checked Termux utilities: `od`, `hexdump`, `dd`, `pkg`, `apt` present; `python` `3.14.10-2` available).
+  - `pkg install -y python` (installed Python `3.14.10-2` and toolchain dependencies on Termux `aarch64`).
+- **Created:**
+  - `_tools/inspect_headers.py` — read-only (`'rb'`) Python CLI script that filters out executables/libraries, selects the top N (`5`) largest non-executable files, prints size + 64-byte hex/ASCII dump, and detects aligned & unaligned repeating 4-byte and 8-byte patterns.
+- **Executed read-only header scan:**
+  - `python3 _tools/inspect_headers.py`
+- **Updated:**
+  - `FILE_FORMATS.md` — documented verified `0x00..0x3F` header layout, repeating zero-fill patterns, and 2048-byte alignment for `.DPC` archives.
+  - `explanation.md` — appended Entry #002.
+
+### 3. Key Technical Findings
+- **Top 5 Non-Executable Data Files (all `.DPC` archives):**
+  1. `WORLD/USA1.DPC` — `719,028,224` bytes (`685.72 MiB` = `351,088 × 2048`)
+  2. `DATAS/BIKE.DPC` — `330,063,872` bytes (`314.77 MiB` = `161,164 × 2048`)
+  3. `DATAS/QUAD.DPC` — `288,565,248` bytes (`275.20 MiB` = `140,901 × 2048`)
+  4. `DATAS/BUGGY.DPC` — `263,133,184` bytes (`250.94 MiB` = `128,483 × 2048`)
+  5. `DATAS/TRUCK.DPC` — `260,831,232` bytes (`248.75 MiB` = `127,359 × 2048`)
+- **Identical 64-Byte Header Signature (`0x00..0x3F`):**
+  - `0x00..0x36` (55 bytes): Unencrypted ASCII header `"v1.381.67.09 - Asobo Studio - Internal Cross Technology"`.
+  - `0x37..0x3F` (9 bytes): Null terminator + `0x00` padding (`00 00 00 00 00 00 00 00 00`).
+- **Repeating 4-Byte / 8-Byte Patterns (`0x00..0x3F`):**
+  - Zero non-zero repeating 4-byte or 8-byte sequences found in the first 64 bytes.
+  - Only the trailing zero-fill (`0x37..0x3F`) repeats (`00 00 00 00` aligned ×2 at `0x38, 0x3c`, unaligned ×6 at `0x37..0x3c`; `00..00` 8-byte unaligned ×2 at `0x37, 0x38`).
+- **Container / Compression Observations:**
+  - Every inspected `.DPC` size is an exact integer multiple of `2048` bytes (`0x800`), indicating 2 KiB sector alignment.
+  - No compression signatures (e.g., zlib/LZO/LZMA) or TOC offsets appear within the first 64 bytes; extended header fields begin at or after `0x40`.
+- **Current Status:** Phase 2 in progress; zero original game files modified.
+
+### 4. Next Step (According to `plan.md`)
+- Continue **Phase 2**: inspect extended `.DPC` header bytes (`0x40..0x800`+) across `WORLD/`, `DATAS/`, and `RTC/` (to map block counts, TOC offsets, and compression flags), and inspect representative `.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, and shader/param headers, updating `FILE_FORMATS.md` before entering Phase 3.

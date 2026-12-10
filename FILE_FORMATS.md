@@ -2,7 +2,7 @@
 
 > **Documentation Standard:** Only directly observed byte offsets, magic bytes, file counts, and sizes are recorded as verified facts. Any hypotheses or external references not yet verified against workspace files must be explicitly labeled **Hypothesis / Unverified**.
 >
-> **Current Status:** Phase 1 Complete (filesystem inventory only). Binary header inspection begins in Phase 2.
+> **Current Status:** Phase 2 In Progress — Initial 64-byte header inspection completed on the top 5 largest non-executable data files (`.DPC` archives). Remaining `.DPC` extended headers (`0x40+`) and other file formats are queued next.
 
 ---
 
@@ -12,7 +12,7 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
 
 | Extension | Count | Total Bytes | Total Size | Primary Locations | Phase 2 Inspection Status |
 |---|---:|---:|---:|---|---|
-| `.dpc` / `.DPC` | 150 | 2,737,977,344 | 2611.14 MiB | `DATAS/`, `WORLD/`, `RTC/` | Pending (Priority 1) |
+| `.dpc` / `.DPC` | 150 | 2,737,977,344 | 2611.14 MiB | `DATAS/`, `WORLD/`, `RTC/` | In Progress (64B header verified on top 5) |
 | `.bik` | 22 | 810,547,684 | 773.00 MiB | `VIDEOS/720P/` | Pending (Priority 2) |
 | `.wav` | 13 | 482,050,706 | 459.72 MiB | `MUSIC/` | Pending (Priority 2) |
 | `.sdx` | 6 | 53,037,956 | 50.58 MiB | `MUSIC/DIALOG/` | Pending (Priority 2) |
@@ -46,10 +46,31 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
 ## 2. Format Specifications (To Be Populated in Phase 2)
 
 ### 2.1 `.DPC` Archive Format (`WORLD/`, `DATAS/`, `RTC/`)
-- **Status:** `TBD (Phase 2)`
+- **Status:** `In Progress (Phase 2 — first 64 bytes verified on top 5 files)`
 - **Observed Count / Size:** 150 files, 2,737,977,344 bytes (2611.14 MiB)
-- **Sample Targets:** `WORLD/USA1.DPC` (719,028,224 bytes), `DATAS/BIKE.DPC` (330,063,872 bytes), `DATAS/BONUS1.DPC` (100,040,704 bytes), `RTC/*.DPC`
-- **Magic Bytes / Endianness / Header Layout:** *Pending Phase 2 read-only inspection.*
+- **Inspected Samples (via `_tools/inspect_headers.py`, read-only `'rb'`):**
+  - `WORLD/USA1.DPC`: `719,028,224` bytes (`685.72 MiB` = `351,088 × 2048`)
+  - `DATAS/BIKE.DPC`: `330,063,872` bytes (`314.77 MiB` = `161,164 × 2048`)
+  - `DATAS/QUAD.DPC`: `288,565,248` bytes (`275.20 MiB` = `140,901 × 2048`)
+  - `DATAS/BUGGY.DPC`: `263,133,184` bytes (`250.94 MiB` = `128,483 × 2048`)
+  - `DATAS/TRUCK.DPC`: `260,831,232` bytes (`248.75 MiB` = `127,359 × 2048`)
+- **Verified First 64 Bytes (`0x0000..0x003F`, identical across all 5 files):**
+  ```text
+  0000: 76 31 2e 33 38 31 2e 36  37 2e 30 39 20 2d 20 41  |v1.381.67.09 - A|
+  0010: 73 6f 62 6f 20 53 74 75  64 69 6f 20 2d 20 49 6e  |sobo Studio - In|
+  0020: 74 65 72 6e 61 6c 20 43  72 6f 73 73 20 54 65 63  |ternal Cross Tec|
+  0030: 68 6e 6f 6c 6f 67 79 00  00 00 00 00 00 00 00 00  |hnology.........|
+  ```
+- **Observed Header Field Breakdown (`0x00..0x3F`):**
+  - `0x00..0x36` (55 bytes): Unencrypted ASCII version & engine signature string: `"v1.381.67.09 - Asobo Studio - Internal Cross Technology"`.
+  - `0x37..0x3F` (9 bytes): Null terminator (`0x00`) followed by zero-fill padding through `0x3F`.
+- **Observed Repeating Patterns (`0x00..0x3F`):**
+  - No non-zero repeating 4-byte or 8-byte patterns appear within the first 64 bytes.
+  - Zero-fill (`0x00`) repeats at `0x37..0x3F`: aligned 4-byte `00 00 00 00` ×2 (`0x38`, `0x3c`), unaligned 4-byte `00 00 00 00` ×6 (`0x37..0x3c`), unaligned 8-byte `00..00` ×2 (`0x37`, `0x38`).
+- **Container & Compression Observations:**
+  - **2048-byte (`0x800`) Alignment:** All 5 inspected `.DPC` archives have exact integer-multiple sizes of `2048` bytes (consistent with optical/block sector alignment).
+  - **Unencrypted Header Banner:** The first 64 bytes are plain ASCII + null padding with no compression magic bytes (`zlib`, `LZO`, `LZMA`, etc.) visible in `0x00..0x3F`.
+  - **Extended Header & TOC (`0x40+`):** Pending next Phase 2 inspection step (`0x40..0x800`+, TOC offsets, block counts, compression flags, and `RTC/*.DPC` comparison).
 
 ### 2.2 `.bik` Video Containers (`VIDEOS/720P/`)
 - **Status:** `TBD (Phase 2)`
