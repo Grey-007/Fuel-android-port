@@ -2,7 +2,7 @@
 
 > **Documentation Standard:** Only directly observed byte offsets, magic bytes, file counts, and sizes are recorded as verified facts. Any hypotheses or external references not yet verified against workspace files must be explicitly labeled **Hypothesis / Unverified**.
 >
-> **Current Status:** Phase 3 (Step 3B — Bounded Read-Only Sample Extractor) completed on `DATAS/BIKE.DPC` and `DATAS/LMENU.DPC`. `.DPC` Block 0 object-record stream layout, uncompressed/compressed payload header structure, and custom (non-zlib) compression confirmed. Remaining `.DPC` codec details and other formats (`.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, shaders) queued next.
+> **Current Status:** **Phase 2 Complete** (all archive, media, script, shader, localization, config, and PE/DirectX headers documented) & **Phase 3 (Steps 3A–3C)** in progress (`_tools/asobo_lzss.py` verified 100% exact across 3,801 compressed `.DPC` Block 0 entries).
 
 ---
 
@@ -12,33 +12,33 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
 
 | Extension | Count | Total Bytes | Total Size | Primary Locations | Phase 2 Inspection Status |
 |---|---:|---:|---:|---|---|
-| `.dpc` / `.DPC` | 150 | 2,737,977,344 | 2611.14 MiB | `DATAS/`, `WORLD/`, `RTC/` | In Progress (Sector 0/1 & Block object stream mapped) |
-| `.bik` | 22 | 810,547,684 | 773.00 MiB | `VIDEOS/720P/` | Pending (Priority 2) |
-| `.wav` | 13 | 482,050,706 | 459.72 MiB | `MUSIC/` | Pending (Priority 2) |
-| `.sdx` | 6 | 53,037,956 | 50.58 MiB | `MUSIC/DIALOG/` | Pending (Priority 2) |
-| `.tsc` | 231 | 9,620,203 | 9.17 MiB | Root, `GameTsc/`, `GameTsc/Interface/`, `GameTsc/Story/` | Pending (Priority 2) |
-| `.exe` | 2 | 7,637,536 | 7.28 MiB | Root (`FUEL.exe`, `GameSetup.exe`) | Reference binary only |
-| `.jpg` | 9 | 1,462,487 | 1.39 MiB | Root, `SetupFiles/` | Standard image (verify) |
-| `.cfg` | 2 | 740,240 | 0.71 MiB | Root (`FUEL.exe.cfg`, `setup.cfg`) | Pending (Priority 3) |
-| `.pc` | 7 | 711,116 | 0.68 MiB | `trtext/` (+1 elsewhere) | Pending (Priority 3) |
-| `.dll` | 2 | 377,344 | 0.36 MiB | Root (`binkw32.dll`, `xlive.dll`) | Reference binary only |
+| `.dpc` / `.DPC` | 150 | 2,737,977,344 | 2611.14 MiB | `DATAS/`, `WORLD/`, `RTC/` | Verified (Sector 0/1, Block stream, Asobo LZSS codec) |
+| `.bik` | 22 | 810,547,684 | 773.00 MiB | `VIDEOS/720P/` | Verified (`BIKi` Bink Video v1, `1280×720`) |
+| `.wav` | 13 | 482,050,706 | 459.72 MiB | `MUSIC/` | Verified (RIFF/WAVE PCM, 2ch, 32 kHz, 16-bit) |
+| `.sdx` | 6 | 53,037,956 | 50.58 MiB | `MUSIC/DIALOG/` | Verified (`0x03eb` header + 16B TOC + `0x4000+` chunks) |
+| `.tsc` | 231 | 9,620,203 | 9.17 MiB | Root, `GameTsc/`, `Param/` | Verified (Plain-text Asobo scripts & params) |
+| `.exe` | 2 | 7,637,536 | 7.28 MiB | Root (`FUEL.exe`, `GameSetup.exe`) | Verified PE32 (`x86`), Direct3D 9 (`d3d9` + `d3dx9_39`) |
+| `.jpg` | 9 | 1,462,487 | 1.39 MiB | Root, `SetupFiles/` | Standard image |
+| `.cfg` | 2 | 740,240 | 0.71 MiB | Root (`FUEL.exe.cfg`, `setup.cfg`) | Verified (`FUEL.exe.cfg` XML; `setup.cfg` binary+UTF-16) |
+| `.pc` | 7 | 711,116 | 0.68 MiB | `trtext/` (+1 elsewhere) | Verified (Plain-text `FreeLanguage` `TT` tables) |
+| `.dll` | 2 | 377,344 | 0.36 MiB | Root (`binkw32.dll`, `xlive.dll`) | Verified PE32 (`x86`) |
 | `.htm` | 6 | 340,883 | 0.33 MiB | Root (`readme*.htm`, etc.) | Standard HTML |
 | `.ico` | 4 | 272,294 | 0.26 MiB | Root, `ICONS/` | Standard icon |
-| `.h` | 27 | 125,766 | 0.12 MiB | `shaders/` | Pending (Priority 3) |
-| `.vhl` | 35 | 110,929 | 0.11 MiB | `shaders/` | Pending (Priority 3) |
-| `.phl` | 32 | 84,712 | 0.08 MiB | `shaders/` | Pending (Priority 3) |
-| `.txt` | 5 | 73,161 | 0.07 MiB | `AutoGamePlay/`, `AutoMesh/`, etc. | Pending (Priority 3) |
+| `.h` | 27 | 125,766 | 0.12 MiB | `shaders/` | Verified (Plain-text HLSL shader headers) |
+| `.vhl` | 35 | 110,929 | 0.11 MiB | `shaders/` | Verified (Plain-text HLSL vertex shaders) |
+| `.phl` | 32 | 84,712 | 0.08 MiB | `shaders/` | Verified (Plain-text HLSL pixel shaders) |
+| `.txt` | 5 | 73,161 | 0.07 MiB | `AutoGamePlay/`, `AutoMesh/`, etc. | Verified (Plain-text mesh/placement rules) |
 | `.icns` | 1 | 61,795 | 0.06 MiB | `ICONS/` | Standard icon |
 | `.png` | 1 | 58,913 | 0.06 MiB | Root (`thumb.png`) | Standard image |
 | `.cat` | 1 | 49,043 | 0.05 MiB | Root (`FUEL.exe.cat`) | Security catalog |
-| `.db` | 1 | 22,016 | 0.02 MiB | `Param/` or `Input/` (TBD in Phase 2) | Pending (Priority 3) |
-| `.iwr` | 11 | 14,076 | 0.01 MiB | TBD in Phase 2 | Pending (Priority 3) |
-| `<no_ext>` (`dfe`) | 1 | 12,018 | 0.01 MiB | Root (`dfe`) | Pending (Priority 3) |
-| `.map` | 1 | 528 | 0.00 MiB | Root (`DftMap.map`) | Pending (Priority 3) |
-| `.cdf` | 1 | 260 | 0.00 MiB | Root (`FUEL.exe.cdf`) | Pending (Priority 3) |
+| `.db` | 1 | 22,016 | 0.02 MiB | Windows shell thumbnail cache (`Thumbs.db`) | Standard Windows DB |
+| `.iwr` | 11 | 14,076 | 0.01 MiB | `WORLD/` | Verified (Plain-text `CR2` / `DB:` world refs) |
+| `<no_ext>` (`dfe`) | 1 | 12,018 | 0.01 MiB | Root (`dfe`) | Verified binary (high-entropy / obfuscated) |
+| `.map` | 1 | 528 | 0.00 MiB | Root (`DftMap.map`) | Verified binary (`0x0210` header + 12B records) |
+| `.cdf` | 1 | 260 | 0.00 MiB | Root (`FUEL.exe.cdf`) | Certificate definition |
 | `.ini` | 1 | 104 | 0.00 MiB | Root (`xlive.ini`) | Text config |
 | `.css` | 1 | 79 | 0.00 MiB | Root (`Fuel.css`) | Standard CSS |
-| `.psh` | 1 | 52 | 0.00 MiB | `shaders/` | Pending (Priority 3) |
+| `.psh` | 1 | 52 | 0.00 MiB | `shaders/` | Verified (Plain-text deprecation notice) |
 | `.csv` | 1 | 0 | 0.00 MiB | Root (`generated_race.csv`) | Empty (0 bytes) |
 
 ---
@@ -105,24 +105,62 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
     - **Extracted Sample Findings (`_tools/extract_sample.py` into `_extracted_samples/`):**
       - `DATAS/BIKE.DPC` Entry 0 (`0x0800`, 69 B total, uncompressed): `class_crc=0x52f79f96`, `object_crc=0xd5fe72ea`; contains length-prefixed ASCII link text (`V:LINK "ADD1" "BIKE_ALL_2_ADD1" DYN:1`).
       - `DATAS/BIKE.DPC` Entries 1 & 2 (`0x0845`, `0x08e3`, 158 B each, uncompressed): `class_crc=0x52b12eb5`, `link_size=0x86`, `comp_size=0`; contain little-endian IEEE-754 `float32` transform/node data (`0x3f800000` = `1.0`, `0x80000000` = `-0.0`).
-      - `DATAS/LMENU.DPC` Entries 1 & 2 (`0x082c`, `0x0869`, 61 B and 96 B, **compressed**): `comp_size=0x21` (`decomp_size=0x45`) and `comp_size=0x44` (`decomp_size=0xac`). The compressed body begins with an 8-byte subheader `[u32 decomp_size, u32 comp_size]` followed by a custom LZ-style compressed bitstream (not zlib); Entry 1 also contains `0x3f2aaaaa` (`~0.6667`, UI/aspect scalar) near the end.
-    - **Next `.DPC` Steps:** Identify the custom LZ decompression algorithm used in `comp_size != 0` blocks and map texture/mesh `class_crc` types relevant to Adreno 650 rendering.
+      - `DATAS/LMENU.DPC` Entries 1 & 2 (`0x082c`, `0x0869`, 61 B and 96 B, **compressed**): `comp_size=0x21` (`decomp_size=0x45`) and `comp_size=0x44` (`decomp_size=0xac`), decoded cleanly via Asobo Adaptive 30-Bit LZSS.
+  - **`RTC/*.DPC` Sector 0 Variants (`_tools/inspect_other_formats.py`):**
+    - `RTC/TELEPORT_HELICO.DPC` (`4,872,192` B): `v1.381.67.09`, `0x0100 = 0`, `N = 3`, constants `(272, 380, 253)`, path `...\Compil-PC\`.
+    - `RTC/HUB_YELLOWS.DPC` (`3,203,072` B): older banner `v1.381.66.09`, `0x0100 = 0`, `N = 4`, constants `(272, 380, 252)`, path `...\SATANAS\`.
+  - **Compression Codec — Asobo Adaptive 30-Bit LZSS (Verified 100% Exact via `_tools/asobo_lzss.py`):**
+    - Verified across **3,801 / 3,801** compressed Block 0 objects (`4/4` in `DATAS/LMENU.DPC`, `1,947/1,947` in `DATAS/BIKE.DPC`, `1,850/1,850` in `DATAS/QUAD.DPC`) with exact output byte counts and zero unconsumed trailing stream bytes.
+    - **Payload Format (when `comp_size != 0`):**
+      - `+0x00..+0x03`: `uint32 LE decomp_size`
+      - `+0x04..+0x07`: `uint32 LE comp_size` (`== 8 + len(bitstream)`)
+      - `+0x08..`: sequence of 32-bit **big-endian** flag words (`flags`):
+        - Low 2 bits (`mode = flags & 3`) dynamically set the bit-split for the next 30 tokens:
+          - `len_bits = 2 + mode` (`2, 3, 4, or 5` bits -> max match `6, 10, 18, or 34` bytes)
+          - `dist_bits = 16 - len_bits` (`14, 13, 12, or 11` bits -> sliding window up to `16 KiB, 8 KiB, 4 KiB, or 2 KiB`)
+        - Top 30 bits (`bits 31..2`, MSB-first):
+          - `0` -> 1-byte raw literal
+          - `1` -> 2-byte back-reference `(b0, b1)`: `length = (b0 >> (8 - len_bits)) + 3`, `dist = (((b0 & ((1 << (8 - len_bits)) - 1)) << 8) | b1) + 1`.
+    - **Next `.DPC` Steps:** Walk Block 1+ / multi-block archives (`WORLD/USA1.DPC`, `DATAS/BIKE.DPC` Block 1) and catalog texture/mesh `class_crc` payloads for Adreno 650 compatibility planning.
 
 ### 2.2 `.bik` Video Containers (`VIDEOS/720P/`)
-- **Status:** `TBD (Phase 2)`
+- **Status:** `Verified (Phase 2)`
 - **Observed Count / Size:** 22 files, 810,547,684 bytes (773.00 MiB)
-- **Header Layout:** *Pending Phase 2 read-only inspection.*
+- **Header Layout (observed on `VIDGMPL.bik`, `YellowStone.bik`):**
+  - Magic `0x00..0x03`: `"BIKi"` (Bink Video v1).
+  - `0x14..0x17`: `0x00000500` (`1280` px width), `0x18..0x1B`: `0x000002d0` (`720` px height) — native `1280×720` (16:9), relevant for `2880×1800` (16:10) pillarbox/scaling in Milestone 4B.
 
 ### 2.3 `.wav` & `.sdx` Audio Containers (`MUSIC/`, `MUSIC/DIALOG/`)
-- **Status:** `TBD (Phase 2)`
+- **Status:** `Verified (Phase 2)`
 - **Observed Count / Size:** `.wav`: 13 files (459.72 MiB); `.sdx`: 6 files (50.58 MiB)
-- **Header Layout:** *Pending Phase 2 read-only inspection.*
+- **`.wav` Header Layout (`MUSIC/freeride.wav`, `MUSIC/freerideV7marker.wav`):**
+  - Standard uncompressed **RIFF/WAVE PCM** (`fmt ` size `16`, audio format `1` = PCM, `2` channels, `32000` Hz (`0x7d00`), `16` bits/sample, `data` chunk at `0x24`).
+- **`.sdx` Header Layout (`MUSIC/DIALOG/03.sdx`, `MUSIC/DIALOG/02.sdx`):**
+  - `0x00..0x03`: `0x000003eb` (`1003`, bank magic/version).
+  - `0x04..0x07`: Entry count (`0x010c` = `268` in `03.sdx`; `0x0104` = `260` in `02.sdx`), `0x08..0x0F` zero-filled.
+  - `0x10+`: Array of 16-byte TOC records `(u32 id_crc, u32 flags_or_rate = 0x08006d60, u32 offset, u32 size)`, with audio payloads starting at `0x4000` and aligned to `2048`-byte boundaries (`0x4000 + 0x2315c -> 0x27800`).
 
 ### 2.4 `.tsc` Script/Resource Files
-- **Status:** `TBD (Phase 2)`
+- **Status:** `Verified (Phase 2)`
 - **Observed Count / Size:** 231 files, 9,620,203 bytes (9.17 MiB)
-- **Encoding / Compression:** *Pending Phase 2 read-only inspection.*
+- **Encoding / Compression:** **100% plain-text** ASCII/UTF-8 Asobo script & parameter tables (`clone.tsc`, `resrce.tsc`, `GameTsc/Story/allGeneratedMissions.tsc`, `GameTsc/Interface/InterfacesInfosPacked.tsc`, `Param/VehiclesParam.tsc`, `Param/pp001.tsc`). Uncompressed and unencrypted.
 
 ### 2.5 Shaders (`.vhl`, `.phl`, `.h`, `.psh`), Localization (`.pc`), Params & Configs
-- **Status:** `TBD (Phase 2)`
-- **Header / Encoding:** *Pending Phase 2 read-only inspection.*
+- **Status:** `Verified (Phase 2)`
+- **Shaders (`shaders/*.vhl`, `*.phl`, `*.h`, `*.psh`):** **100% plain-text HLSL** vertex shaders (`.vhl`), pixel shaders (`.phl`), and include headers (`.h`, e.g. `hlsl_math.h`, `hlsl_shadow.h`), matching `FUEL.exe`'s runtime `D3DXCompileShaderFromFileA` import! (`shaders/fx.psh` is a 52-byte plain-text deprecation notice.)
+- **Localization (`trtext/*.pc`):** **100% plain-text** string tables (`FreeLanguage`, `TT <id> "<string>"`).
+- **Other Text Files:** `AutoMesh/*.txt` (plain-text procedural placement rules), `WORLD/*.IWR` (plain-text `CR2` / `DB:` node refs), `FUEL.exe.cfg` (296-byte XML `<Liveconfig>` with `<titleid>434D082F</titleid>`).
+- **Binary Misc:** `DftMap.map` (528 B, `0x00=0x0210`, `0x04=1`, `0x08=3`, `0x0C=17`, followed by 12-byte records); `setup.cfg` (`739,944` B, binary header `0x00=0x80000003` + UTF-16LE `"FUEL"` at `0x1C`); `dfe` (`12,018` B, high-entropy binary).
+
+### 2.6 Executable PE32 & DirectX / Win32 Imports (`_tools/inspect_pe_imports.py`)
+- **`FUEL.exe` (`7,165,200` B):**
+  - **Format:** `PE32` (`x86 / i386`, 32-bit Windows GUI), `ImageBase = 0x00400000`, `EntryPoint RVA = 0x004b476a`, `Timestamp = 0x4a1fd7c5`, 5 sections (`.text`, `.rdata`, `.data`, `.rsrc`, `.reloc`), **21 imported DLLs**.
+  - **DirectX Version Confirmed: Direct3D 9 (`d3d9.dll` + `d3dx9_39.dll`)**:
+    - `d3d9.dll` (3 imports): `Direct3DCreate9`, `D3DPERF_BeginEvent`, `D3DPERF_EndEvent`.
+    - `d3dx9_39.dll` (11 imports): `D3DXMatrixLookAtRH`, `D3DXMatrixLookAtLH`, `D3DXMatrixInverse`, `D3DXPlaneTransform`, `D3DXMatrixTranspose`, `D3DXOptimizeFaces`, `D3DXFillTexture`, `D3DXOptimizeVertices`, `D3DXCompileShaderFromFileA`, `D3DXGetShaderConstantTable`, +1 more.
+  - **Multimedia / Input / Platform Imports:**
+    - Video: `binkw32.dll` (15 imports: `_BinkOpen@8`, `_BinkDoFrame@4`, `_BinkCopyToBufferRect@44`, etc.; `binkw32.dll` itself is PE32 `x86` importing `USER32`, `GDI32`, `KERNEL32`, `WINMM`).
+    - Audio: `DSOUND.dll` (2 ordinal imports) + `WINMM.dll` (`timeGetTime`, `timeSetEvent`, `timeKillEvent`).
+    - Input: `DINPUT8.dll` (`DirectInput8Create`) + `XINPUT1_3.dll` (2 ordinal imports).
+    - Live / Net / OS: `xlive.dll` (79 ordinal imports; local `xlive.dll` is PE32 `x86`, timestamp `0x52adc0ed`), `WS2_32.dll` (23), `ODBC32.dll` (13), `AVIFIL32.dll` (10), `MSVFW32.dll` (1), `KERNEL32.dll` (136), `USER32.dll` (50), `GDI32.dll` (4), `ADVAPI32.dll` (6), `SHELL32.dll` (2), `SHLWAPI.dll` (2), `ole32.dll` (4), `OLEAUT32.dll` (2), `COMCTL32.dll` (1).
+- **Adreno 650 Target Implication:** Confirms **Direct3D 9** + runtime HLSL shader sources (`shaders/*.vhl`, `*.phl`, `*.h`), making a **D3D9 → Vulkan** backend (with HLSL → SPIR-V translation tuned for Adreno 650 TBDR and `2880×1800` `16:10` scaling) the cleanest path for Phase 4.

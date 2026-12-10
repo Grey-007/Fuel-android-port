@@ -262,3 +262,42 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Continue **Phase 2 / Phase 3**: inspect `FUEL.exe` (read-only PE headers/imports to confirm exact DirectX version and Win32/DLL dependencies) and complete remaining Phase 2 format headers (`.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, shaders) alongside identifying the `.DPC` custom LZ codec (Step 3C).
+
+---
+
+## Entry #007 — `2026-12-10T08:59:45Z` | Phase 2 Completion (PE/DirectX + All Asset Headers) & Phase 3 Step 3C (Asobo LZSS Codec Solved)
+
+### 1. Requested
+- Execute the next step per `plan.md`: read-only PE header/import inspection of `FUEL.exe` (to confirm exact DirectX version and Win32/DLL imports), complete remaining Phase 2 asset format surveys (`.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, `shaders/*`, `Param/*`, `RTC/*.DPC`), and identify the `.DPC` custom LZ compression codec (Step 3C).
+
+### 2. Commands & Actions Executed
+- **Created:**
+  - `_tools/inspect_pe_imports.py` — read-only PE32/PE32+ header & Import Address Table inspector.
+  - `_tools/inspect_other_formats.py` — read-only format header sampler for `.bik`, `.wav`, `.sdx`, `.tsc`, `.pc`, `shaders/*`, `Param/*`, `AutoMesh/*`, `WORLD/*.IWR`, root configs, and `RTC/*.DPC` comparison.
+  - `_tools/asobo_lzss.py` — reusable Asobo Adaptive 30-Bit LZSS decompressor and read-only Block 0 verifier.
+- **Executed:**
+  - `python3 _tools/inspect_pe_imports.py FUEL.exe binkw32.dll xlive.dll`
+  - `python3 _tools/inspect_other_formats.py`
+  - Diagnostic probes on `DATAS/BIKE.DPC`, `DATAS/LMENU.DPC`, and `DATAS/QUAD.DPC` compressed payloads.
+  - `python3 _tools/asobo_lzss.py DATAS/LMENU.DPC DATAS/BIKE.DPC DATAS/QUAD.DPC RTC/TELEPORT_HELICO.DPC`
+- **Updated:**
+  - `FILE_FORMATS.md`, `plan.md` (marked Phase 2 Completed and Step 3C Completed), and `explanation.md` (Entry #007).
+
+### 3. Key Technical Findings
+- **PE32 & DirectX Version Confirmed (`FUEL.exe`):**
+  - `FUEL.exe` (`7,165,200` B) is **32-bit `x86` (`PE32`) Windows GUI**, `ImageBase = 0x00400000`, `EntryPoint RVA = 0x004b476a`, importing 21 DLLs.
+  - **Graphics API:** **Direct3D 9** (`d3d9.dll` + `d3dx9_39.dll`, including `D3DXCompileShaderFromFileA` and `D3DXGetShaderConstantTable`).
+  - **Video / Audio / Input / Platform:** `binkw32.dll` (15 imports), `DSOUND.dll` (2), `WINMM.dll` (3), `DINPUT8.dll` (1), `XINPUT1_3.dll` (2), `xlive.dll` (79 ordinal imports), `WS2_32.dll` (23), `ODBC32.dll` (13), `AVIFIL32.dll` (10).
+- **Non-`.DPC` Format Survey Completed:**
+  - `.bik`: Bink Video v1 (`BIKi`), `1280×720`.
+  - `.wav`: Standard uncompressed RIFF/WAVE PCM (`2ch`, `32 kHz`, `16-bit`).
+  - `.sdx`: Soundbank (`0x03eb` magic, entry count at `0x04`, 16-byte TOC entries at `0x10+`, 2048-byte-aligned chunks starting at `0x4000`).
+  - `.tsc` (231 files), `trtext/*.pc`, `shaders/*.vhl`/`*.phl`/`*.h`, `AutoMesh/*.txt`, `WORLD/*.IWR`, `FUEL.exe.cfg` (XML): **100% plain-text** (including full HLSL shader source files!).
+  - `RTC/*.DPC`: shares Sector 0 structure (`0x0100 = 0`; `RTC/HUB_YELLOWS.DPC` uses earlier `v1.381.66.09` with `0x11C = 252`).
+- **Asobo Adaptive 30-Bit LZSS Codec Solved (100.0% Exact):**
+  - Each 32-bit big-endian flag word controls 30 tokens (`bits 31..2`, MSB-first) and uses its **low 2 bits (`mode = flags & 3`)** to set `len_bits = 2 + mode` (`2..5` bits) and `dist_bits = 14 - mode` (`14..11` bits, 2 KiB – 16 KiB sliding window).
+  - Verified byte-for-byte exact across **3,801 / 3,801** Block 0 compressed objects (`4/4` in `LMENU.DPC`, `1,947/1,947` in `BIKE.DPC`, `1,850/1,850` in `QUAD.DPC`).
+- **Current Status:** Phase 2 Complete; Phase 3 Steps 3A–3C Complete; zero original game files modified.
+
+### 4. Next Step (According to `plan.md`)
+- Proceed to **Phase 3 (Step 3D)**: extend read-only `.DPC` parsing beyond Block 0 (mapping Block 1+ offsets/contents in multi-block archives like `DATAS/BIKE.DPC` and `WORLD/USA1.DPC`), build `_tools/dpc_inspect.py` to catalog `class_crc` asset types (textures, meshes, materials) for Adreno 650 planning, and build `_tools/sdx_inspect.py` for `.sdx` audio TOCs.

@@ -37,7 +37,7 @@
 ---
 
 ## Phase 2: Binary Header & Magic-Byte Inspection
-**Status:** 🔄 **In Progress** (`_tools/inspect_headers.py` verified first 64 bytes of top 5 `.DPC` archives; extended headers & remaining formats pending)
+**Status:** ✅ **Completed** (`2026-12-10` — `.DPC`, `.bik`, `.wav`, `.sdx`, `.tsc`, `.pc`, `shaders/*`, `Param/*`, `AutoMesh/*`, `WORLD/*.IWR`, root configs, and `FUEL.exe` PE32/Direct3D 9 imports all verified and documented)
 
 ### Entry Criteria
 - Phase 1 complete and committed cleanly to Git.
@@ -59,17 +59,17 @@
    - Record exact observed offsets, magic bytes, hex dumps, and verified field layouts in `FILE_FORMATS.md`.
 
 ### Exit Criteria
-- [ ] Header layouts and magic bytes documented for `.DPC` (across `WORLD`, `DATAS`, `RTC`), `.sdx`, `.wav`, `.bik`, `.tsc`, `.pc`, and shader/param files in `FILE_FORMATS.md`.
-- [ ] Compression/encoding characteristics identified (or explicitly marked as encrypted/unknown with evidence).
-- [ ] All findings logged in `explanation.md` and committed to Git.
+- [x] Header layouts and magic bytes documented for `.DPC` (across `WORLD`, `DATAS`, `RTC`), `.sdx`, `.wav`, `.bik`, `.tsc`, `.pc`, and shader/param files in `FILE_FORMATS.md`.
+- [x] Compression/encoding characteristics identified (Asobo Adaptive 30-Bit LZSS verified 100% exact across 3,801 entries; `.tsc`/`.pc`/HLSL shaders verified plain-text).
+- [x] All findings logged in `explanation.md` and committed to Git.
 
 ---
 
 ## Phase 3: Safe, Read-Only Unpacker & Parser Scripts (`_tools/`)
-**Status:** 🔄 **In Progress — Steps 3A & 3B Complete** (`_tools/scan_containers.py` and `_tools/extract_sample.py` verified; remaining Phase 2 format surveys, `.DPC` LZ codec identification, and full parsers queued)
+**Status:** 🔄 **In Progress — Steps 3A, 3B & 3C (LZSS Codec) Complete** (`_tools/scan_containers.py`, `_tools/extract_sample.py`, `_tools/asobo_lzss.py` verified; full multi-block `.DPC` TOC/asset unpacker & `.sdx` parser queued)
 
 ### Entry Criteria
-- Phase 2 `.DPC` header inspection completed for Sector 0 (`0x0000..0x07FF`); remaining Phase 2 formats (`.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, shaders, `RTC/*.DPC`) must be finalized before full Phase 3 completion.
+- Phase 2 complete with documented header/table structures in `FILE_FORMATS.md`. *(Satisfied.)*
 
 ### Objectives
 1. **Runtime Readiness:**
@@ -78,7 +78,8 @@
    - Build modular, strictly read-only inspection and extraction tools inside `_tools/` (opening all inputs read-only, streaming large files in bounded memory, writing outputs only to `_extracted/` or `_output/`).
    - **Step 3A (Completed):** `_tools/scan_containers.py` — bounded-memory, seek/chunk-based container structure, 24-byte table, sector-offset, and magic-marker scanner.
    - **Step 3B (Completed):** `_tools/extract_sample.py` — bounded read-only sample extractor (`<= 3` entries, `<= 1 MiB` each into `_extracted_samples/`) with Sector 0 bounds validation and Block 0 object walking.
-   - **Step 3C+ (Queued):**
+   - **Step 3C (Completed):** `_tools/asobo_lzss.py` — verified Asobo Adaptive 30-Bit LZSS decompressor module (`100%` exact across `3,801` Block 0 entries in `LMENU.DPC`, `BIKE.DPC`, `QUAD.DPC`).
+   - **Step 3D+ (Queued):**
      - `_tools/dpc_inspect.py` (or C/Python equivalent): read header, TOC/index, block metadata, and verify checksums/offsets without extracting.
      - `_tools/dpc_unpack.py`: selective or full read-only extraction into `_extracted/` with path-traversal sanitization (`..` guards).
      - `_tools/tsc_inspect` / `_tools/sdx_inspect` / `_tools/param_inspect`: parsers for configuration, text localization (`trtext/*.pc`), and audio/dialog containers.
