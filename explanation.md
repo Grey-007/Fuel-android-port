@@ -372,3 +372,34 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Proceed to **Phase 3 (Step 3F — Final Phase 3 Closure)**: build `_tools/tsc_inspect.py` to index `.tsc` scripts (`GameTsc/Interface/`, `GameTsc/Story/`, `Param/`) and `trtext/*.pc` localization tables (capturing UI/aspect-ratio layout cues for `2880×1800` `16:10`), run full Phase 3 verification checks, and unlock **Phase 4**.
+
+---
+
+## Entry #010 — `2026-12-10T09:28:26Z` | Phase 3 Closure (Step 3F): `.tsc`/`.pc` Indexer, Verification Suite & Phase 4 Unlock
+
+### 1. Requested
+- Follow `plan.md` strictly without modifying any original game files: execute Step 3F (Phase 3 Closure) and unlock Phase 4 once Exit Criteria are met.
+
+### 2. Commands & Actions Executed
+- **Sampled `.tsc` and `.pc` files (read-only):**
+  - Located all 7 `.pc` files (`Input/input.PC` + `trtext/tt01..05,tt10.pc`) and inspected `menu.tsc`, `LangDef.tsc`, and `GameTsc/Interface/InterfacesInfosPacked.tsc`.
+- **Created:**
+  - `_tools/tsc_inspect.py` — bounded-memory line-streaming indexer for `.tsc` scripts and `.pc` localization/input files.
+- **Executed:**
+  - `python3 _tools/tsc_inspect.py`
+  - Phase 3 verification suite: `python3 _tools/asobo_lzss.py DATAS/LMENU.DPC DATAS/BIKE.DPC && python3 _tools/dpc_inspect.py --verify-lzss --top-classes 3 DATAS/LMENU.DPC RTC/TELEPORT_HELICO.DPC && python3 _tools/sdx_inspect.py MUSIC/DIALOG/04.sdx && python3 _tools/dpc_unpack.py DATAS/LMENU.DPC --list --max-items 5 && git status -s`
+- **Updated:**
+  - `FILE_FORMATS.md`, `plan.md` (marked Phase 3 Completed and unlocked Phase 4), and `explanation.md` (Entry #010).
+
+### 3. Key Technical Findings
+- **`.tsc` Script & UI Canvas (`231` files, `257,619` lines, `9,620,203` B):**
+  - Top directives: `VehiclePP` (`56,357`), `EMD_SetCheckpoint` (`19,155`), `EMD_Begin` (`5,736` missions), `335` `CreatePage` UI screens.
+  - UI layouts (`GameTsc/Interface/*.tsc`) target a **`1280 × 720` (`16:9`)** virtual canvas, informing Xiaomi Pad 6 (`2880×1800`, `16:10`) scaling (`2.25×` width -> `2880×1620` HUD or centered `16:9` HUD over `16:10` 3D viewport).
+  - `LangDef.tsc` maps language IDs `1, 10, 2, 3, 4, 5` to `trtext/tt*.pc` and `MUSIC/DIALOG/*.sdx`.
+- **`.pc` Files (`7` files):**
+  - All 6 `trtext/tt*.pc` files are plain-text `FreeLanguage` tables with **`3,293`** `TT` entries each; `Input/input.PC` (`5,007` B) is plain-text input config.
+- **Phase 3 Sign-Off:** All Phase 3 Exit Criteria met (`0` errors across verification runs; `git status` shows zero original game files modified).
+- **Current Status:** Phase 3 Complete; **Phase 4 Unlocked** (`entrypoint -> menu -> gameplay`).
+
+### 4. Next Step (According to `plan.md`)
+- Begin **Phase 4 (Milestone 4A — `entrypoint` Architecture)**: design the modular Android ARM64 library/prototype layout (separating pure `.DPC`/`.sdx`/`.tsc` readers from CLI/runtime shims, defining the `recomp-kit` / Ghidra Win32-stub + D3D9-to-Vulkan Adreno 650 backend plan, `ccache`/CI workflow skeleton, and incremental `entrypoint` bring-up checklist).

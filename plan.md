@@ -66,7 +66,7 @@
 ---
 
 ## Phase 3: Safe, Read-Only Unpacker & Parser Scripts (`_tools/`)
-**Status:** 🔄 **In Progress — Steps 3A–3E Complete** (`_tools/scan_containers.py`, `_tools/extract_sample.py`, `_tools/asobo_lzss.py`, `_tools/dpc_inspect.py`, `_tools/sdx_inspect.py`, `_tools/dpc_unpack.py`, and `_tools/shader_inspect.py` verified; final `.tsc`/`.pc` parser & Phase 3 sign-off queued)
+**Status:** ✅ **Completed** (`2026-12-10` — Steps 3A–3F complete; all 11 read-only inspection/unpacking scripts in `_tools/` verified against real workspace archives with zero modifications to original game files)
 
 ### Entry Criteria
 - Phase 2 complete with documented header/table structures in `FILE_FORMATS.md`. *(Satisfied.)*
@@ -81,9 +81,7 @@
    - **Step 3C (Completed):** `_tools/asobo_lzss.py` — verified Asobo Adaptive 30-Bit LZSS decompressor module (`100%` exact across `3,801` Block 0 entries in `LMENU.DPC`, `BIKE.DPC`, `QUAD.DPC`).
    - **Step 3D (Completed):** `_tools/dpc_inspect.py` & `_tools/sdx_inspect.py` — multi-block `.DPC` walker/cataloger (verified `15,930` LZSS objects across `LMENU`, `RTC/TELEPORT_HELICO`, `BIKE`, `USA1` + mapped StreamingPool header) and `.sdx` TOC validator (verified all `539` entries across `01..06.sdx`).
    - **Step 3E (Completed):** `_tools/dpc_unpack.py` & `_tools/shader_inspect.py` — bounded selective `.DPC` unpacker (verified block objects, LZSS decompression, and StreamingPool sector `0x1df01` extraction into `_extracted/`) and HLSL shader feature/entrypoint analyzer (`95` files, `201` entrypoints, `48` FP16 `half` shaders, `2` `asm` blocks).
-   - **Step 3F (Queued — Phase 3 Closure):**
-     - `_tools/tsc_inspect.py`: read-only parser/indexer for `.tsc` scripts (`GameTsc/`, `Param/`) and `trtext/*.pc` localization tables (`16:10` UI/layout & mission asset references).
-     - Full Phase 3 verification run & documentation sign-off before unlocking Phase 4.
+   - **Step 3F (Completed — Phase 3 Closure):** `_tools/tsc_inspect.py` — indexed all `231` `.tsc` scripts (`257,619` lines, `335` UI pages on `1280×720` virtual canvas, `5,736` missions) and `7` `.pc` files (`3,293` localization entries per `trtext/tt*.pc` + `Input/input.PC`), followed by full Phase 3 verification across `_tools/`.
 3. **Validation & Verification:**
    - Run automated read-only verification tests against representative archives (`DATAS/`, `WORLD/`, `RTC/`) confirming offset bounds, decompression integrity, and zero writes to original game folders.
 4. **Target Hardware Alignment ([HARDWARE_TARGET.md](HARDWARE_TARGET.md)):**
@@ -91,17 +89,17 @@
    - Design for `aarch64` (`Python 3.14` / `Clang 21`) and `UFS 3.1` sequential/2048-byte-aligned access patterns, writing outputs only to `_extracted/` or `_output/` to control flash footprint and thermal load.
 
 ### Exit Criteria
-- [ ] Modular read-only parsers/unpackers implemented in `_tools/`.
-- [ ] Verified against real workspace archives with documented CLI usage and test outputs.
-- [ ] No modifications to any original game file (`git status` clean except `_tools/` and `.md` docs).
+- [x] Modular read-only parsers/unpackers implemented in `_tools/`.
+- [x] Verified against real workspace archives with documented CLI usage and test outputs.
+- [x] No modifications to any original game file (`git status` clean except `_tools/` and `.md` docs).
 
 ---
 
 ## Phase 4: Modular Prototype & Integration Architecture (Android ARM64)
-**Status:** 🔒 **Locked (Blocked on Phase 3)**
+**Status:** ⏳ **Next (Unlocked — Ready for Milestone 4A `entrypoint` Architecture)**
 
 ### Entry Criteria
-- Phase 3 tools verified and reliable across target archive formats.
+- Phase 3 tools verified and reliable across target archive formats. *(Satisfied.)*
 
 ### Objectives
 1. **Define Clean Module Boundaries & Reuse Existing Tooling:**

@@ -2,7 +2,7 @@
 
 > **Documentation Standard:** Only directly observed byte offsets, magic bytes, file counts, and sizes are recorded as verified facts. Any hypotheses or external references not yet verified against workspace files must be explicitly labeled **Hypothesis / Unverified**.
 >
-> **Current Status:** **Phase 2 Complete** & **Phase 3 (Steps 3A–3E)** complete (`_tools/dpc_unpack.py` selective unpacker & `_tools/shader_inspect.py` HLSL analyzer verified; `0x57b1f99e` DXT1/BC1 texture format & StreamingPool 28B sector table mapped). Final `.tsc`/`.pc` parser & Phase 4 unlock queued next.
+> **Current Status:** **Phase 2 & Phase 3 Complete** — All archive, media, script, shader, localization, config, and PE32/Direct3D 9 structures documented and verified read-only across `_tools/` (`inspect_headers.py`, `scan_containers.py`, `extract_sample.py`, `asobo_lzss.py`, `inspect_pe_imports.py`, `inspect_other_formats.py`, `dpc_inspect.py`, `sdx_inspect.py`, `dpc_unpack.py`, `shader_inspect.py`, `tsc_inspect.py`). Ready for **Phase 4** (`entrypoint -> menu -> gameplay`).
 
 ---
 
@@ -154,10 +154,13 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
     - All `539` entries across all 6 files have `offset >= 0x4000`, `offset % 2048 == 0`, and `0` out-of-bounds entries.
     - `flags` encodes sample rate in the low 16 bits and `0x08` in the high byte: `0x0800ac44` (`44,100 Hz` in `01.sdx`), `0x08006d60` (`28,000 Hz` in `02..03.sdx`), `0x08005622` (`22,050 Hz` in `04..06.sdx`). Chunk audio encoding (`8`-bit PCM vs ADPCM) remains to be verified in Step 3E.
 
-### 2.4 `.tsc` Script/Resource Files
-- **Status:** `Verified (Phase 2)`
-- **Observed Count / Size:** 231 files, 9,620,203 bytes (9.17 MiB)
-- **Encoding / Compression:** **100% plain-text** ASCII/UTF-8 Asobo script & parameter tables (`clone.tsc`, `resrce.tsc`, `GameTsc/Story/allGeneratedMissions.tsc`, `GameTsc/Interface/InterfacesInfosPacked.tsc`, `Param/VehiclesParam.tsc`, `Param/pp001.tsc`). Uncompressed and unencrypted.
+### 2.4 `.tsc` Script/Resource Files (`_tools/tsc_inspect.py`)
+- **Status:** `Verified (Phase 2 & 3F)`
+- **Observed Count / Size:** **231 files**, **257,619 lines**, **9,620,203 bytes (9.17 MiB)**
+- **Encoding / Structure:** **100% plain-text** ASCII/UTF-8 Asobo script & parameter tables (uncompressed, unencrypted).
+  - Top directives: `VehiclePP` (`56,357` entries in `Param/VehiclesParam.tsc`), `EMD_SetCheckpoint` (`19,155`), `EMD_Begin` (`5,736` mission blocks in `GameTsc/Story/`), plus `335` `CreatePage` UI screens (`GameTsc/Interface/`).
+  - **UI Virtual Canvas (`1280 × 720`, `16:9`):** Full-screen UI rects (e.g., `HubChallengesDescription.tsc`, `InfoBoxGarageVehicleIsLocked.tsc`) target `0, 0, 1280, 720` (`480` vertical baselines, etc.). On **Xiaomi Pad 6 (`2880×1800`, `16:10`)**, a `2.25×` width scale yields `2880×1620` (90 px top/bottom HUD margin or `16:10` 3D viewport expansion with centered `16:9` HUD).
+  - `LangDef.tsc` maps `TT_NUM` / `TSC_ID` / `WAV_ID` across `ENGLISH` (`1`), `ENGLISH_UK` (`10`), `FRENCH` (`2`), `SPANISH` (`3`), `GERMAN` (`4`), and `ITALIAN` (`5`).
 
 ### 2.5 Shaders (`.vhl`, `.phl`, `.h`, `.psh`), Localization (`.pc`), Params & Configs
 - **Status:** `Verified (Phase 2)`
@@ -165,7 +168,9 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
   - **95 files** (`10,903` lines, `321,459` B): `35` `.vhl` (`3,707` lines), `32` `.phl` (`3,029` lines), `27` `.h` (`4,166` lines), `1` `.psh` (52-byte deprecation notice).
   - **201 vertex/pixel entrypoints** (`vh_*` / `ph_*` across 67 files), led by `#include "hlsl_math.h"` (`39` refs), `"hlsl_shadow.h"` (`25`), `"sfx.h"` (`16`), `"hlsl_lighting.h"` (`15`), `"scattering.h"` (`9`).
   - **Adreno 650 Compatibility Footprint:** `half` precision already used in `48` files; `tex2D` (`27`), `register(c/s)` (`5`), `VPOS` (`4`), `texCUBE`/`tex2Dproj`/`clip` (`3` each), `tex3D` (`2`), `asm {}` blocks (`2`), `ddx/ddy` & `fixed` (`1` each). Highly amenable to SPIR-V compilation / DX9-to-Vulkan translation.
-- **Localization (`trtext/*.pc`):** **100% plain-text** string tables (`FreeLanguage`, `TT <id> "<string>"`).
+- **Localization & Input (`.pc` — 7 files via `_tools/tsc_inspect.py`):**
+  - `trtext/tt01.pc`, `tt02.pc`, `tt03.pc`, `tt04.pc`, `tt05.pc`, `tt10.pc`: **100% plain-text** `FreeLanguage` tables, each holding **`3,293`** `TT <id> "<string>"` localization entries.
+  - `Input/input.PC` (`5,007` B): **100% plain-text** input binding configuration.
 - **Other Text Files:** `AutoMesh/*.txt` (plain-text procedural placement rules), `WORLD/*.IWR` (plain-text `CR2` / `DB:` node refs), `FUEL.exe.cfg` (296-byte XML `<Liveconfig>` with `<titleid>434D082F</titleid>`).
 - **Binary Misc:** `DftMap.map` (528 B, `0x00=0x0210`, `0x04=1`, `0x08=3`, `0x0C=17`, followed by 12-byte records); `setup.cfg` (`739,944` B, binary header `0x00=0x80000003` + UTF-16LE `"FUEL"` at `0x1C`); `dfe` (`12,018` B, high-entropy binary).
 
