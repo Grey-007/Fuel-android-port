@@ -1,0 +1,80 @@
+# ==============================================================================
+# FUEL (2009) Reverse-Engineering & Tooling Workspace .gitignore
+# Track ONLY documentation (*.md), .gitignore, tooling (_tools/), and source.
+# Never commit original game binaries, archives, media, or extracted data.
+# ==============================================================================
+
+# --- Original Game Binaries, Archives, and Media (case-variant safe) ---
+*.exe
+*.EXE
+*.dll
+*.DLL
+*.dpc
+*.DPC
+*.big
+*.BIG
+*.bik
+*.BIK
+*.wav
+*.WAV
+*.sdx
+*.SDX
+*.cat
+*.CAT
+*.cdf
+*.CDF
+*.db
+*.DB
+*.ico
+*.ICO
+*.icns
+*.ICNS
+*.bin
+*.BIN
+*.pak
+*.PAK
+*.dat
+*.DAT
+
+# --- Original Game Subdirectories ---
+/AutoGamePlay/
+/AutoMesh/
+/DATAS/
+/GameTsc/
+/ICONS/
+/Input/
+/MUSIC/
+/Param/
+/Profiles/
+/RTC/
+/SetupFiles/
+/VIDEOS/
+/WORLD/
+/shaders/
+/trtext/
+
+# --- Original Game Root Files ---
+/DftMap.map
+/dfe
+/Fuel.css
+/FUEL.exe.cfg
+/setup.cfg
+/generated_race.csv
+/*.tsc
+/*.htm
+/Readme.jpg
+/thumb.png
+/xlive.ini
+
+# --- Extracted Assets, Scratch Outputs, and Build Artifacts ---
+/_extracted/
+/_work/
+/_output/
+/build/
+__pycache__/
+*.pyc
+*.pyo
+*.o
+*.a
+*.so
+.DS_Store
