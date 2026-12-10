@@ -959,7 +959,7 @@
 - Previous CI run `48597355840` (`4829271`) confirmed **all 3 jobs (`build-linux-x86_64`, `cross-compile-arm64`, `android-ndk-arm64`) completed success**.
 - Built & executed `python3 -m py_compile _tools/*.py` + all 9 native ARM64 (`Adreno (TM) 650`) C11 test suites (`-std=c11 -Wall -Wextra -Werror -pedantic -O3 -DNDEBUG`) — **9 / 9 passed**:
   - `test_core`, `test_menu . --require-assets`, `test_gameplay .`, `test_ext .`, `test_android_bridge .` (including expanded launcher config + FPS/RAM/CPU telemetry assertions), `test_vulkan_swapchain`, `test_spirv_tex .`, `test_vk_mesh_menu .`, and `test_recomp_lift .` (`Verified real FUEL.exe PE32: EntryVA=0x008b476a .textVA=0x00401000 (sections=5)`).
-- **Current Status:** `docs/` organized; launcher + FPS/RAM/CPU HUD ready; Phase 7 Step 7A complete; pushing to verify GitHub Actions CI green.
+- **Current Status:** `docs/` organized; launcher + FPS/RAM/CPU HUD ready; Phase 7 Step 7A complete; hardened `.github/workflows/build.yml` with a 3-attempt `apt-get` retry loop after observing transient Ubuntu mirror failure in run `48599534786` (`cross-compile-arm64`), where `build-linux-x86_64` and `android-ndk-arm64` already passed.
 
 ### 4. Next Step (According to `docs/plan.md`)
 - Proceed to **Phase 7 — Step 7B (`Production AAudio Audio, Bink Video & Offline Profile Storage`)** and **Step 7C**, advancing toward **Phase 8** APK packaging.

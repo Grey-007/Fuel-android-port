@@ -15,8 +15,11 @@ jobs:
 
       - name: Install build & cache tools
         run: |
-          (sudo apt-get update || sudo apt-get update --fix-missing)
-          sudo apt-get install -y cmake ninja-build clang ccache
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --fix-missing cmake ninja-build clang ccache && break
+            echo "apt attempt $attempt failed, retrying in 5s..."
+            sleep 5
+          done
 
       - name: Restore ccache
         uses: actions/cache@v4
@@ -43,8 +46,11 @@ jobs:
 
       - name: Install aarch64 cross-toolchain & QEMU user emulation
         run: |
-          (sudo apt-get update || sudo apt-get update --fix-missing)
-          sudo apt-get install -y cmake ninja-build gcc-aarch64-linux-gnu qemu-user ccache
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --fix-missing cmake ninja-build gcc-aarch64-linux-gnu qemu-user ccache && break
+            echo "apt attempt $attempt failed, retrying in 5s..."
+            sleep 5
+          done
 
       - name: Restore ARM64 ccache
         uses: actions/cache@v4
@@ -85,8 +91,11 @@ jobs:
 
       - name: Install Ninja
         run: |
-          (sudo apt-get update || sudo apt-get update --fix-missing)
-          sudo apt-get install -y ninja-build cmake
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y --fix-missing ninja-build cmake && break
+            echo "apt attempt $attempt failed, retrying in 5s..."
+            sleep 5
+          done
 
       - name: Build libfuel_android.so (arm64-v8a) with Android NDK
         run: |
