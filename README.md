@@ -2,7 +2,7 @@
 
 Clean-room, **strictly read-only** asset analysis tools, reverse-engineered format specifications, an incremental **C11** portable runtime library (`fuel_core`), and an **Android NDK / Gradle (`arm64-v8a`)** native app shell for **FUEL (2009, PC / Asobo Studio)** — developed and benchmarked primarily on **Xiaomi Pad 6 (`Snapdragon 870` / `Adreno 650`)** while remaining portable across Android devices, `x86_64` Linux, and CI.
 
-> **Important Legal & Setup Rule:** This repository contains **zero** copyrighted original game binaries, `.DPC` archives, `.bik` videos, `.sdx` soundbanks, shaders, or scripts. All original PC game files remain git-ignored and untouched. See [`SETUP.md`](SETUP.md) for complete APK run & PC file setup instructions, and [`RULES.md`](RULES.md) for workspace safety rules.
+> **Important Legal & Setup Rule:** This repository contains **zero** copyrighted original game binaries, `.DPC` archives, `.bik` videos, `.sdx` soundbanks, shaders, or scripts. All original PC game files remain git-ignored and untouched. See [`docs/SETUP.md`](docs/SETUP.md) for complete APK run & PC file setup instructions, and [`docs/RULES.md`](docs/RULES.md) for workspace safety rules.
 
 ---
 
@@ -12,12 +12,12 @@ Clean-room, **strictly read-only** asset analysis tools, reverse-engineered form
 |---|---|---|
 | **Phases 1–3** | Completed | Read-only audit, `FUEL.exe` PE32/DX9 survey, `_tools/` Python unpackers, Asobo 30-bit LZSS |
 | **Phase 4 (4A–4D)** | Completed | C11 core library, D3D9→Vulkan/GLES/Headless context, BC1 decoder, `StreamingPool`, `VehiclesParam`/`clone`, `Adreno 650` Vulkan probe, overrides |
-| **Phase 5 (5A–5C)** | Completed | Android Gradle/NDK `arm64-v8a` app shell (`FuelNativeActivity`), SAF URI/path asset locator, touch overlay & `GameController` input bridge |
-| **Phase 6 — Steps 6A–6B** | Completed | Adreno-hardened `VkSwapchainKHR`, bounded `BC1->RGBA8` cache + Vulkan staging uploader, SPIR-V 1.0 pipeline verified live on `Adreno 650` |
-| **Phase 6 — Step 6C** | Next | Live GPU `0x329ecce8` mesh, `0x52f79f96` rig & `LMENU.DPC` / `GameTsc/Interface/` menu rendering |
-| **Phases 7–8** | Pending | Ghidra `FUEL.exe` lifting, `AAudio`/`Oboe` audio, CI signed `.apk` packaging & multi-device validation |
+| **Phase 5 (5A–5C)** | Completed | Android Gradle/NDK `arm64-v8a` app shell, launcher settings (`FuelLauncherActivity`), SAF locator, auto-hiding touch overlay & BT/USB gamepad support, FPS/RAM/CPU HUD |
+| **Phase 6 (6A–6C)** | Completed | Adreno-hardened `VkSwapchainKHR`, bounded `BC1->RGBA8` cache + Vulkan staging uploader, SPIR-V 1.0 pipeline, `0x329ecce8`/`0x52f79f96`/`LMENU.DPC` GPU upload verified live on `Adreno 650` |
+| **Phase 7 — Step 7A** | Completed | Read-only `FUEL.exe` PE32 section/IAT boundary extractor (`_tools/pe_recomp_lift.py`) & `recomp_dispatch` Win32/D3D9/input/physics execution bridge (`test_fuel_recomp_lift`) |
+| **Phase 7 (7B–7C) & Phase 8** | Next | `AAudio`/Oboe streaming, background `StreamingPool` worker, signed CI `.apk` packaging & multi-device validation |
 
-Full engineering plans and running chronological logs live in [`plan.md`](plan.md) and [`explanation.md`](explanation.md). Step-by-step installation & Android file setup live in [`SETUP.md`](SETUP.md).
+Full engineering plans and running chronological logs live in [`docs/plan.md`](docs/plan.md) and [`docs/explanation.md`](docs/explanation.md). Step-by-step installation, launcher settings & Android file setup live in [`docs/SETUP.md`](docs/SETUP.md).
 
 ---
 
@@ -31,7 +31,7 @@ Full engineering plans and running chronological logs live in [`plan.md`](plan.m
 3. **Adreno 650 Live Vulkan Probe**
    - Header-free `dlopen` Vulkan query on Xiaomi Pad 6 hardware reported `Adreno (TM) 650`, `Vulkan 1.1.128` (`vendor=0x5143`, `dev=0x6050002`, `queues=3`, **`BC=no, ETC2=yes, ASTC=yes`**) — validating our software `BC1` → `RGBA8`/ASTC fallback path.
 4. **Plain-Text Engine Assets**
-   - **Shaders (`shaders/*.vhl`, `*.phl`, `*.h`)**, **`1280×720` UI (`GameTsc/Interface/*.tsc`)**, **Vehicles (`Param/VehiclesParam.tsc` `VehiclePP 0..678` + `clone.tsc`)**, and **`.sdx` (`0x03eb`)** soundbanks documented in [`FILE_FORMATS.md`](FILE_FORMATS.md).
+   - **Shaders (`shaders/*.vhl`, `*.phl`, `*.h`)**, **`1280×720` UI (`GameTsc/Interface/*.tsc`)**, **Vehicles (`Param/VehiclesParam.tsc` `VehiclePP 0..678` + `clone.tsc`)**, and **`.sdx` (`0x03eb`)** soundbanks documented in [`docs/FILE_FORMATS.md`](docs/FILE_FORMATS.md).
 
 ---
 
@@ -41,31 +41,33 @@ Full engineering plans and running chronological logs live in [`plan.md`](plan.m
 .
 ├── .github/workflows/build.yml   # x86_64 Clang + ARM64 QEMU + Android NDK arm64-v8a + javac CI
 ├── CMakeLists.txt                # C11 build (-Wall -Wextra -Werror -pedantic) + CTest + ccache
-├── SETUP.md                      # How the APK runs, PC asset directory layout, build & troubleshooting
 ├── README.md                     # Project overview
-├── ARCHITECTURE.md               # Phase 4+ modular architecture & D3D9->Vulkan strategy
-├── FILE_FORMATS.md               # Reverse-engineered binary layouts
-├── HARDWARE_TARGET.md            # Xiaomi Pad 6 benchmark baseline & broad portability rules
-├── RULES.md                      # Read-only workspace and Git tracking policies
-├── plan.md                       # Master Phase 1-8 engineering roadmap through playable APK
-├── explanation.md                # Chronological engineering log (Entries #001+)
-├── _tools/                       # 11 read-only Python 3 format inspectors & bounded extractors
-├── android/                      # Android Gradle + NDK (arm64-v8a) NativeActivity & SAF Java project
+├── docs/                         # All engineering docs, plans, hardware specs & chronological logs
+│   ├── SETUP.md                  # How the launcher/APK runs, PC asset layout, install & troubleshooting
+│   ├── ARCHITECTURE.md           # Phase 4+ modular architecture & D3D9->Vulkan strategy
+│   ├── FILE_FORMATS.md           # Reverse-engineered binary layouts
+│   ├── HARDWARE_TARGET.md        # Xiaomi Pad 6 baseline & cross-device portability rules
+│   ├── RULES.md                  # Read-only workspace and Git tracking policies
+│   ├── plan.md                   # Master Phase 1-8 engineering roadmap through playable APK
+│   └── explanation.md            # Chronological engineering log (Entries #001+)
+├── _tools/                       # Read-only Python 3 format inspectors, extractors & PE32 lifter
+├── android/                      # Android Gradle + NDK (arm64-v8a) Launcher + NativeActivity project
 │   ├── settings.gradle.kts
 │   ├── build.gradle.kts
 │   └── app/
 │       ├── build.gradle.kts
 │       └── src/main/
 │           ├── AndroidManifest.xml
-│           ├── java/io/github/grey007/fuel/FuelNativeActivity.java
+│           ├── java/io/github/grey007/fuel/{FuelLauncherActivity.java,FuelNativeActivity.java}
 │           └── cpp/{CMakeLists.txt,android_main.c}
 ├── include/                      # Portable C11 APIs: fuel_core.h, fuel_gfx.h, fuel_menu.h,
-│                                 # fuel_gameplay.h, fuel_ext.h, fuel_android.h, fuel_vk_swapchain.h
+│                                 # fuel_gameplay.h, fuel_ext.h, fuel_android.h, fuel_vk_swapchain.h,
+│                                 # fuel_spirv.h, fuel_vk_mesh.h, fuel_recomp.h
 ├── src/
 │   ├── core/                     # DPC, LZSS, StreamingPool, shaders, menu, VehiclePP, overrides, mesh/rig
 │   ├── gfx/                      # Capability probe, Vulkan probe & swapchain, BC1 decoder, 3D scene pass
-│   ├── platform/                 # Android lifecycle bridge, SAF URI/path locator, touch & gamepad mapping
-│   ├── shim/                     # Incremental Win32 stubs + recomp dispatch table
+│   ├── platform/                 # Android lifecycle bridge, SAF locator, touch/gamepad input, telemetry HUD
+│   ├── shim/                     # Incremental Win32 stubs + FUEL.exe PE32 recomp dispatch bridge
 │   └── main_*.c                  # CLI verification harnesses (entrypoint, menu, gameplay, ext)
 └── tests/                        # Unit & integration tests (asset-free CI safe + --require-assets mode)
 ```
@@ -74,7 +76,7 @@ Full engineering plans and running chronological logs live in [`plan.md`](plan.m
 
 ## Quick Build & Verification
 
-See [`SETUP.md`](SETUP.md) for full Android APK, ADB file push, and Termux build details.
+See [`docs/SETUP.md`](docs/SETUP.md) for full Android APK, ADB file push, launcher configuration, and Termux build details.
 
 ```bash
 # Portable CMake + Ninja + CTest (x86_64 Linux / CI / asset-free safe)
@@ -105,10 +107,10 @@ python3 _tools/tsc_inspect.py
 
 ## Documentation Index
 
-- [`SETUP.md`](SETUP.md) — End-to-end Android APK run flow, PC asset layout, install steps & troubleshooting
-- [`plan.md`](plan.md) — Master engineering roadmap (Phases 1–8 through Android APK release)
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — Module separation, D3D9 → Vulkan mapping & recompilation strategy
-- [`FILE_FORMATS.md`](FILE_FORMATS.md) — Reverse-engineered `.DPC`, LZSS, `.sdx`, PE32, HLSL & `.tsc` specs
-- [`HARDWARE_TARGET.md`](HARDWARE_TARGET.md) — Xiaomi Pad 6 baseline & cross-device portability rules
-- [`RULES.md`](RULES.md) — Read-only workspace & Git policies
-- [`explanation.md`](explanation.md) — Chronological engineering log
+- [`docs/SETUP.md`](docs/SETUP.md) — End-to-end Android APK run flow, launcher settings, PC asset layout & troubleshooting
+- [`docs/plan.md`](docs/plan.md) — Master engineering roadmap (Phases 1–8 through Android APK release)
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Module separation, D3D9 → Vulkan mapping & recompilation strategy
+- [`docs/FILE_FORMATS.md`](docs/FILE_FORMATS.md) — Reverse-engineered `.DPC`, LZSS, `.sdx`, PE32, HLSL & `.tsc` specs
+- [`docs/HARDWARE_TARGET.md`](docs/HARDWARE_TARGET.md) — Xiaomi Pad 6 baseline & cross-device portability rules
+- [`docs/RULES.md`](docs/RULES.md) — Read-only workspace & Git policies
+- [`docs/explanation.md`](docs/explanation.md) — Chronological engineering log

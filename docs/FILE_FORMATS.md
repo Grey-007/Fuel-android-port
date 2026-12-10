@@ -174,9 +174,14 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
 - **Other Text Files:** `AutoMesh/*.txt` (plain-text procedural placement rules), `WORLD/*.IWR` (plain-text `CR2` / `DB:` node refs), `FUEL.exe.cfg` (296-byte XML `<Liveconfig>` with `<titleid>434D082F</titleid>`).
 - **Binary Misc:** `DftMap.map` (528 B, `0x00=0x0210`, `0x04=1`, `0x08=3`, `0x0C=17`, followed by 12-byte records); `setup.cfg` (`739,944` B, binary header `0x00=0x80000003` + UTF-16LE `"FUEL"` at `0x1C`); `dfe` (`12,018` B, high-entropy binary).
 
-### 2.6 Executable PE32 & DirectX / Win32 Imports (`_tools/inspect_pe_imports.py`)
+### 2.6 Executable PE32 & DirectX / Win32 Imports (`_tools/inspect_pe_imports.py` & `_tools/pe_recomp_lift.py`)
 - **`FUEL.exe` (`7,165,200` B):**
-  - **Format:** `PE32` (`x86 / i386`, 32-bit Windows GUI), `ImageBase = 0x00400000`, `EntryPoint RVA = 0x004b476a`, `Timestamp = 0x4a1fd7c5`, 5 sections (`.text`, `.rdata`, `.data`, `.rsrc`, `.reloc`), **21 imported DLLs**.
+  - **Format:** `PE32` (`x86 / i386`, 32-bit Windows GUI), `ImageBase = 0x00400000`, `EntryPoint RVA = 0x004b476a` (`EntryVA = 0x008b476a`), `Timestamp = 0x4a1fd7c5`, 5 sections (`.text` `VA=0x00401000`, `.rdata` `VA=0x008e9000`, `.data` `VA=0x009f7000`, `.rsrc` `VA=0x00a80000`, `.reloc` `VA=0x00ae5000`), **21 imported DLLs**, `~84,857` `0xE8` direct call candidates and `1,354` `0xFF15` indirect IAT calls.
+  - **Verified `.rdata` IAT Thunk Virtual Addresses (Step 7A):**
+    - `DINPUT8.dll`: `DirectInput8Create@0x008e9050`; `DSOUND.dll`: `ord#1@0x008e9058`, `ord#9@0x008e905c`
+    - `WINMM.dll`: `timeSetEvent@0x008e93cc`, `timeGetTime@0x008e93d0`, `timeKillEvent@0x008e93d4`
+    - `XINPUT1_3.dll`: `ord#3@0x008e943c`, `ord#2@0x008e9440`; `binkw32.dll`: `_BinkOpen@8@0x008e9448`..`_BinkClose@4@0x008e9454`
+    - `d3d9.dll`: `D3DPERF_BeginEvent@0x008e9488`, `Direct3DCreate9@0x008e948c`, `D3DPERF_EndEvent@0x008e9490`; `xlive.dll`: `ord#24@0x008e94dc`..
   - **DirectX Version Confirmed: Direct3D 9 (`d3d9.dll` + `d3dx9_39.dll`)**:
     - `d3d9.dll` (3 imports): `Direct3DCreate9`, `D3DPERF_BeginEvent`, `D3DPERF_EndEvent`.
     - `d3dx9_39.dll` (11 imports): `D3DXMatrixLookAtRH`, `D3DXMatrixLookAtLH`, `D3DXMatrixInverse`, `D3DXPlaneTransform`, `D3DXMatrixTranspose`, `D3DXOptimizeFaces`, `D3DXFillTexture`, `D3DXOptimizeVertices`, `D3DXCompileShaderFromFileA`, `D3DXGetShaderConstantTable`, +1 more.

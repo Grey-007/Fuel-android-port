@@ -12,11 +12,14 @@ bool fuel_android_init(
     }
     memset(rt, 0, sizeof(*rt));
     rt->lifecycle = FUEL_ANDROID_STATE_CREATED;
+    fuel_android_config_defaults(&rt->config);
+    rt->config.res_scale = res_scale;
     rt->auto_res_scale = (res_scale <= 0.0f);
     rt->res_scale = (res_scale >= 0.25f && res_scale <= 1.0f) ? res_scale : 1.0f;
     rt->target_hz = 60u;
     rt->controller_connected = false;
     rt->show_touch_overlay = true;
+    fuel_telemetry_init(&rt->telemetry);
 
     (void)fuel_dinput8_create(&rt->dinput);
     (void)fuel_xinput_init(&rt->xinput);
@@ -143,7 +146,37 @@ void fuel_android_set_controller_connected(
 }
 
 bool fuel_android_should_show_touch_overlay(const FuelAndroidRuntime *rt) {
-    return rt && rt->show_touch_overlay && !rt->controller_connected;
+    if (!rt) {
+        return false;
+    }
+    if (rt->config.overlay_mode == FUEL_OVERLAY_ALWAYS_HIDE) {
+        return false;
+    }
+    if (rt->config.overlay_mode == FUEL_OVERLAY_ALWAYS_SHOW) {
+        return true;
+    }
+    return rt->show_touch_overlay && !rt->controller_connected;
+}
+
+void fuel_android_apply_config(
+    FuelAndroidRuntime *rt,
+    const FuelAndroidConfig *cfg
+) {
+    if (!rt || !cfg) {
+        return;
+    }
+    rt->config = *cfg;
+    rt->auto_res_scale = (cfg->res_scale <= 0.0f);
+    if (rt->auto_res_scale && rt->surface_w > 0u && rt->surface_h > 0u) {
+        rt->res_scale = fuel_android_pick_auto_res_scale(rt->surface_w, rt->surface_h);
+    } else if (cfg->res_scale >= 0.25f && cfg->res_scale <= 1.0f) {
+        rt->res_scale = cfg->res_scale;
+    }
+    if (cfg->target_hz >= 30u && cfg->target_hz <= 240u) {
+        rt->target_hz = cfg->target_hz;
+    }
+    double phys_hz = (cfg->fixed_physics_hz >= 30.0) ? cfg->fixed_physics_hz : 60.0;
+    fuel_sim_clock_init(&rt->sim_clock, phys_hz, rt->res_scale);
 }
 
 size_t fuel_android_tick_frame(
@@ -166,18 +199,23 @@ size_t fuel_android_tick_frame(
         fuel_android_update_touch_input(&rt->ui_viewport, touches, touch_count, NULL, &touch_input);
     }
 
+    float dz = (rt->config.controller_deadzone >= 0.0f && rt->config.controller_deadzone <= 0.45f)
+        ? rt->config.controller_deadzone
+        : 0.15f;
     merged.throttle = hw_input.throttle > touch_input.throttle ? hw_input.throttle : touch_input.throttle;
     merged.brake = hw_input.brake > touch_input.brake ? hw_input.brake : touch_input.brake;
-    merged.steer = (hw_input.steer < -0.05f || hw_input.steer > 0.05f) ? hw_input.steer : touch_input.steer;
+    merged.steer = (hw_input.steer < -dz || hw_input.steer > dz) ? hw_input.steer : touch_input.steer;
     merged.handbrake = hw_input.handbrake || touch_input.handbrake;
     merged.reset_vehicle = hw_input.reset_vehicle;
     merged.paused = hw_input.paused;
 
+    fuel_telemetry_sample(&rt->telemetry, frame_dt, &rt->config);
     (void)fuel_sim_step_vehicle(&rt->sim_clock, frame_dt, &merged, &rt->vehicle_sim);
     size_t drawn = fuel_scene_render_3d_preview(&rt->gfx, &rt->vehicle_sim, rt->res_scale, NULL);
     if (show_overlay) {
         fuel_android_draw_touch_overlay(&rt->gfx, &rt->touch_zones, &merged);
     }
+    fuel_telemetry_draw_overlay(&rt->gfx, &rt->telemetry, &rt->config);
     if (rt->vk_renderer.stats.has_swapchain) {
         float speed_norm = (float)(rt->vehicle_sim.speed_mps / 40.0);
         if (speed_norm > 1.0f) speed_norm = 1.0f;

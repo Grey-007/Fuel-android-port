@@ -39,10 +39,38 @@ typedef struct FuelAndroidTouchZones {
     FuelAndroidRect handbrake_btn;
 } FuelAndroidTouchZones;
 
+typedef enum FuelTouchOverlayMode {
+    FUEL_OVERLAY_AUTO = 0,        /* Hide automatically when BT/USB controller connected */
+    FUEL_OVERLAY_ALWAYS_SHOW = 1,
+    FUEL_OVERLAY_ALWAYS_HIDE = 2
+} FuelTouchOverlayMode;
+
+typedef struct FuelTelemetryState {
+    double fps;
+    double frame_time_ms;
+    double cpu_percent;
+    uint64_t process_rss_kb;
+    uint64_t sys_ram_used_mb;
+    uint64_t sys_ram_total_mb;
+    uint32_t frame_accum;
+    double elapsed_accum;
+    uint64_t prev_cpu_ns;
+    uint64_t prev_wall_ns;
+    char hud_text[160];
+} FuelTelemetryState;
+
 typedef struct FuelAndroidConfig {
-    float res_scale;          /* 0.0f = auto from window size; else [0.25 .. 1.0] */
-    uint32_t target_hz;       /* e.g., 60 / 90 / 120 / 144 */
-    double fixed_physics_hz;  /* fixed simulation tick rate (default 60.0) */
+    float res_scale;                 /* 0.0f = auto from window size; else [0.25 .. 1.0] */
+    uint32_t target_hz;              /* e.g., 60 / 90 / 120 / 144 */
+    double fixed_physics_hz;         /* fixed simulation tick rate (default 60.0) */
+    FuelGfxBackendKind backend;      /* AUTO / VULKAN / GLES / HEADLESS */
+    FuelTouchOverlayMode overlay_mode;
+    float controller_deadzone;       /* [0.05 .. 0.35], default 0.15 */
+    bool audio_enabled;
+    bool vsync;
+    bool show_fps;
+    bool show_ram;
+    bool show_cpu;
 } FuelAndroidConfig;
 
 typedef struct FuelAndroidRuntime {
@@ -67,6 +95,8 @@ typedef struct FuelAndroidRuntime {
     FuelSimClock sim_clock;
     FuelVehicleSimState vehicle_sim;
     FuelVulkanDeviceInfo vk_info;
+    FuelAndroidConfig config;
+    FuelTelemetryState telemetry;
 } FuelAndroidRuntime;
 
 bool fuel_android_init(
@@ -180,12 +210,37 @@ bool fuel_android_discover_asset_root(
     size_t out_cap
 );
 
+void fuel_android_config_defaults(FuelAndroidConfig *out_cfg);
+
 bool fuel_android_load_config(
     const char *config_dir,
     FuelAndroidConfig *out_cfg
 );
 
+bool fuel_android_save_config(
+    const char *config_dir,
+    const FuelAndroidConfig *cfg
+);
+
+void fuel_android_apply_config(
+    FuelAndroidRuntime *rt,
+    const FuelAndroidConfig *cfg
+);
+
 float fuel_android_pick_auto_res_scale(uint32_t width, uint32_t height);
+
+/* Live FPS / RAM / CPU telemetry HUD */
+void fuel_telemetry_init(FuelTelemetryState *tm);
+void fuel_telemetry_sample(
+    FuelTelemetryState *tm,
+    double frame_dt,
+    const FuelAndroidConfig *cfg
+);
+void fuel_telemetry_draw_overlay(
+    FuelGfxContext *ctx,
+    const FuelTelemetryState *tm,
+    const FuelAndroidConfig *cfg
+);
 
 bool fuel_android_remount_assets(
     FuelAndroidRuntime *rt,

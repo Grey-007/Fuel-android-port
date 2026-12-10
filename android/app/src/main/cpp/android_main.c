@@ -8,6 +8,7 @@
 #include <jni.h>
 
 #include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -21,6 +22,19 @@ typedef struct AndroidHostState {
 
 static AndroidHostState *g_active_host = NULL;
 static atomic_int g_pending_ctrl_state = -1;
+static char g_telemetry_snapshot[160] = {0};
+
+JNIEXPORT jstring JNICALL
+Java_io_github_grey007_fuel_FuelNativeActivity_nativeGetTelemetryText(
+    JNIEnv *env,
+    jobject thiz
+) {
+    (void)thiz;
+    if (!env) {
+        return NULL;
+    }
+    return (*env)->NewStringUTF(env, g_telemetry_snapshot);
+}
 
 JNIEXPORT void JNICALL
 Java_io_github_grey007_fuel_FuelNativeActivity_nativeOnAssetRootSelected(
@@ -136,7 +150,7 @@ static void handle_cmd(struct android_app *app, int32_t cmd) {
             int32_t h = ANativeWindow_getHeight(app->window);
             if (w > 0 && h > 0) {
                 fuel_android_set_native_window(&host->runtime, app->window);
-                fuel_android_on_window_created(&host->runtime, (uint32_t)w, (uint32_t)h, FUEL_GFX_BACKEND_AUTO);
+                fuel_android_on_window_created(&host->runtime, (uint32_t)w, (uint32_t)h, host->runtime.config.backend);
                 LOGI("Window initialized: %ux%u backend=%s gpu=%s vk_swapchain=%s assets=%s",
                     host->runtime.surface_w,
                     host->runtime.surface_h,
@@ -161,6 +175,12 @@ static void handle_cmd(struct android_app *app, int32_t cmd) {
         fuel_android_set_native_window(&host->runtime, NULL);
         break;
     case APP_CMD_RESUME:
+        if (app->activity && app->activity->externalDataPath) {
+            FuelAndroidConfig latest_cfg;
+            if (fuel_android_load_config(app->activity->externalDataPath, &latest_cfg)) {
+                fuel_android_apply_config(&host->runtime, &latest_cfg);
+            }
+        }
         fuel_android_on_resume(&host->runtime);
         break;
     case APP_CMD_PAUSE:
@@ -203,10 +223,7 @@ void android_main(struct android_app *app) {
     FuelAndroidConfig cfg;
     (void)fuel_android_load_config(ext_path, &cfg);
     (void)fuel_android_init(&host.runtime, initial_root, cfg.res_scale);
-    host.runtime.target_hz = cfg.target_hz;
-    if (cfg.fixed_physics_hz >= 30.0) {
-        fuel_sim_clock_init(&host.runtime.sim_clock, cfg.fixed_physics_hz, host.runtime.res_scale);
-    }
+    fuel_android_apply_config(&host.runtime, &cfg);
 
     app->userData = &host;
     app->onAppCmd = handle_cmd;
@@ -249,5 +266,7 @@ void android_main(struct android_app *app) {
             dt = 1.0 / 60.0;
         }
         (void)fuel_android_tick_frame(&host.runtime, dt, host.touches, host.touch_count);
+        memcpy(g_telemetry_snapshot, host.runtime.telemetry.hud_text, sizeof(g_telemetry_snapshot));
+        g_telemetry_snapshot[sizeof(g_telemetry_snapshot) - 1u] = '\0';
     }
 }

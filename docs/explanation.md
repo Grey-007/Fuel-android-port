@@ -934,3 +934,32 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Proceed to **Phase 7 — Step 7A (`Ghidra Function Boundary Export & Static Recompilation Lifting` of `FUEL.exe`)** and continue toward **Phase 8 (`android-apk.yml` APK packaging)**.
+
+
+---
+
+## Entry #029 — `2026-12-10T17:02:00Z` | `docs/` Reorganization, Android Launcher Settings, FPS/RAM/CPU Telemetry HUD & Phase 7 Step 7A (`FUEL.exe` PE32 Lifting)
+
+### 1. Requested
+- Add standard Android port launcher settings plus independent toggles for **FPS meter**, **RAM usage**, and **CPU usage** overlay.
+- Continue to the next phase per `plan.md` (**Phase 7 Step 7A**), update related docs accordingly, and move engineering docs into a dedicated `docs/` folder.
+
+### 2. Commands & Actions Executed
+- **Reorganized Documentation into `docs/` (`git mv`):**
+  - Moved `ARCHITECTURE.md`, `FILE_FORMATS.md`, `HARDWARE_TARGET.md`, `RULES.md`, `SETUP.md`, `plan.md`, and `explanation.md` into `docs/`, keeping `README.md` at repository root and updating links cleanly.
+- **Added Android Port Launcher & Telemetry HUD:**
+  - `android/app/src/main/java/io/github/grey007/fuel/FuelLauncherActivity.java` & `AndroidManifest.xml`: added launcher activity (`MAIN`/`LAUNCHER`) with PC `FUEL` data picker (`ACTION_OPEN_DOCUMENT_TREE`), Graphics Backend (`Auto`/`Vulkan`/`GLES`/`Headless`), Resolution Scale (`Auto`/`0.50x`/`0.75x`/`1.00x`), Target Hz (`Auto`/`60`/`90`/`120`/`144`), Physics Tick Rate (`60`/`120 Hz`), VSync, Touch Overlay mode (`Auto-Hide on Controller`/`Always Show`/`Always Hide`), Deadzone slider (`5%..35%`), Audio toggle, and FPS/RAM/CPU telemetry HUD switches persisted to `fuel_runtime.cfg`.
+  - `include/fuel_android.h`, `src/platform/telemetry.c`, `src/platform/asset_locator.c`, `src/platform/android_bridge.c`, `FuelNativeActivity.java`, `android/app/src/main/cpp/android_main.c`: implemented smoothed FPS calculation, live `/proc/self/status` `VmRSS` + `/proc/meminfo` RAM reporting, `CLOCK_PROCESS_CPUTIME_ID` CPU % estimation, bitmap RGBA8 telemetry drawing + floating native HUD `TextView` (`nativeGetTelemetryText`), config save/load roundtrip (`fuel_android_save_config`, `fuel_android_apply_config`), and overlay mode enforcement.
+- **Completed Phase 7 — Step 7A (`_tools/pe_recomp_lift.py`, `include/fuel_recomp.h`, `src/shim/recomp_dispatch.c`, `tests/test_recomp_lift.c`):**
+  - Ran read-only PE32 analyzer on `FUEL.exe`: confirmed `ImageBase=0x00400000`, `EntryVA=0x008b476a` (`RVA=0x004b476a`), `5` sections (`.text`..`.reloc`), `~84,857` `0xE8` direct calls, `1,354` `0xFF15` indirect IAT calls, and exact `.rdata` IAT VAs (`0x008e9050`..`0x008e94dc`).
+  - Added read-only PE header validator `fuel_pe_inspect_exe`, IAT dispatch table `fuel_recomp_dispatch_iat`, and lifted execution loop `fuel_recomp_step_lifted_loop`.
+  - Updated `CMakeLists.txt`, `.github/workflows/build.yml` (`test_fuel_recomp_lift` + `FuelLauncherActivity.java`), `docs/FILE_FORMATS.md`, `docs/SETUP.md`, `docs/plan.md`, and `README.md`.
+
+### 3. Verification Results
+- Previous CI run `48597355840` (`4829271`) confirmed **all 3 jobs (`build-linux-x86_64`, `cross-compile-arm64`, `android-ndk-arm64`) completed success**.
+- Built & executed `python3 -m py_compile _tools/*.py` + all 9 native ARM64 (`Adreno (TM) 650`) C11 test suites (`-std=c11 -Wall -Wextra -Werror -pedantic -O3 -DNDEBUG`) — **9 / 9 passed**:
+  - `test_core`, `test_menu . --require-assets`, `test_gameplay .`, `test_ext .`, `test_android_bridge .` (including expanded launcher config + FPS/RAM/CPU telemetry assertions), `test_vulkan_swapchain`, `test_spirv_tex .`, `test_vk_mesh_menu .`, and `test_recomp_lift .` (`Verified real FUEL.exe PE32: EntryVA=0x008b476a .textVA=0x00401000 (sections=5)`).
+- **Current Status:** `docs/` organized; launcher + FPS/RAM/CPU HUD ready; Phase 7 Step 7A complete; pushing to verify GitHub Actions CI green.
+
+### 4. Next Step (According to `docs/plan.md`)
+- Proceed to **Phase 7 — Step 7B (`Production AAudio Audio, Bink Video & Offline Profile Storage`)** and **Step 7C**, advancing toward **Phase 8** APK packaging.

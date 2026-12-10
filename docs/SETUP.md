@@ -152,10 +152,15 @@ ctest --test-dir build --output-on-failure
   - `A`: confirm | `B`: handbrake / back (`DInput` Space) | `X`: reset vehicle (`DInput` R) | `Y`: camera/view | `L1`/`R1`: bumpers | `Start`: pause | `Select`: map/back
   - Hardware USB keyboards (`WASD`, `Space`, `R`) work simultaneously.
 - **When is the APK ready to install?**
-  - **Not yet:** The project has completed Phase 6 (Vulkan swapchain, SPIR-V shaders, texture upload, `0x329ecce8`/`LMENU.DPC` GPU buffers, and controller auto-hide touch UI), while **Phase 7** (Ghidra recompilation + audio/world loop) and **Phase 8** (APK packaging + signing workflow `.github/workflows/android-apk.yml`) build the final installable `.apk`. Only CMake/NDK `.so` and `javac` compilation checks run until Phase 8A completes.
-- **Adaptive Display Scaling & Optional Override (`fuel_runtime.cfg`):**
-  - By default (`res_scale=0.0` auto), the runtime picks `1.0` native resolution on `<=1080p` Snapdragon phones and `0.75` (`2160×1350`) on `>=1440p` high-DPI tablets like the **Xiaomi Pad 6 (`2880×1800`, 16:10)** while keeping `60 Hz` fixed-timestep physics locked across `60`/`120`/`144 Hz` screens.
-  - To customize per device, place `<AppExternalFiles>/fuel_runtime.cfg` with optional lines such as `res_scale=1.0`, `target_hz=120`, `fixed_physics_hz=60`.
+  - **Not yet:** The project has completed Phase 6 + Phase 7 Step 7A (`FUEL.exe` PE32 boundary/IAT lifting + Android Launcher UI), while **Phase 7 Steps 7B–7C** (`AAudio`/world streaming) and **Phase 8** (APK packaging + signing workflow `.github/workflows/android-apk.yml`) produce the final installable `.apk`. Until Phase 8A completes, CI compiles `libfuel_android.so`, `FuelLauncherActivity.java`, and `FuelNativeActivity.java`.
+- **Android Port Launcher Settings (`FuelLauncherActivity` & `fuel_runtime.cfg`):**
+  - On startup, the launcher presents standard port configuration persisted to `<AppExternalFiles>/fuel_runtime.cfg`:
+    - **PC `FUEL` Data Folder (`ACTION_OPEN_DOCUMENT_TREE`):** Pick and validate your `FUEL` directory cleanly.
+    - **Graphics Backend (`backend=auto|vulkan|gles|headless`), Resolution Scale (`res_scale=0.00|0.50|0.75|1.00`), Target Frame Rate (`target_hz=0|60|90|120|144`), and VSync (`vsync=1|0`).**
+    - **Fixed Physics Tick Rate (`fixed_physics_hz=60|120`)** & **Audio (`audio=1|0`)**.
+    - **Touch Overlay Mode (`overlay_mode=auto|show|hide`)** & **Controller Deadzone (`deadzone=0.05..0.35`, default `0.15`)**.
+    - **Telemetry HUD Overlay Toggles:** Independent switches for **Show FPS Meter (`show_fps=1|0`)**, **Show RAM Usage (`show_ram=1|0`)** (process RSS + system RAM from `/proc/self/status` & `/proc/meminfo`), and **Show CPU Usage (`show_cpu=1|0`)** (`CLOCK_PROCESS_CPUTIME_ID` vs wall delta), rendered live in a top-left HUD pill during gameplay.
+  - By default (`res_scale=0.00` auto), native `1.0×` is selected on `<=1080p` phones and `0.75×` (`2160×1350`) on `>=1440p` high-DPI tablets like the **Xiaomi Pad 6 (`2880×1800`, 16:10)**.
 
 ---
 

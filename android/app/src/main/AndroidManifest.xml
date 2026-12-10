@@ -9,17 +9,23 @@
         android:hasCode="true"
         android:label="FUEL Portable">
         <activity
-            android:name="io.github.grey007.fuel.FuelNativeActivity"
-            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|smallestScreenSize"
+            android:name="io.github.grey007.fuel.FuelLauncherActivity"
             android:exported="true"
             android:screenOrientation="sensorLandscape">
-            <meta-data
-                android:name="android.app.lib_name"
-                android:value="fuel_android" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+        <activity
+            android:name="io.github.grey007.fuel.FuelNativeActivity"
+            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|smallestScreenSize"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape">
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="fuel_android" />
         </activity>
     </application>
 </manifest>

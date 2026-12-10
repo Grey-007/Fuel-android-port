@@ -105,16 +105,37 @@ static void test_touch_zones_and_gamepad_bridge(void) {
         "2880x1800 high-DPI tablet auto res_scale == 0.75");
 
     (void)mkdir("_output", 0755);
-    FILE *cfg_fp = fopen("_output/fuel_runtime.cfg", "wb");
-    CHECK(cfg_fp != NULL, "write sample fuel_runtime.cfg");
-    if (cfg_fp) {
-        fprintf(cfg_fp, "res_scale=0.5\ntarget_hz=120\nfixed_physics_hz=60\n");
-        fclose(cfg_fp);
-    }
+    FuelAndroidConfig wcfg;
+    fuel_android_config_defaults(&wcfg);
+    wcfg.res_scale = 0.50f;
+    wcfg.target_hz = 120u;
+    wcfg.backend = FUEL_GFX_BACKEND_VULKAN;
+    wcfg.overlay_mode = FUEL_OVERLAY_ALWAYS_HIDE;
+    wcfg.controller_deadzone = 0.22f;
+    wcfg.audio_enabled = false;
+    wcfg.show_fps = true;
+    wcfg.show_ram = true;
+    wcfg.show_cpu = true;
+    CHECK(fuel_android_save_config("_output", &wcfg), "save expanded launcher fuel_runtime.cfg");
+
     FuelAndroidConfig rcfg;
     CHECK(fuel_android_load_config("_output", &rcfg), "load fuel_runtime.cfg");
-    CHECK(fabsf(rcfg.res_scale - 0.5f) < 1e-4f && rcfg.target_hz == 120u,
-        "custom runtime config values parsed");
+    CHECK(fabsf(rcfg.res_scale - 0.5f) < 1e-4f
+        && rcfg.target_hz == 120u
+        && rcfg.backend == FUEL_GFX_BACKEND_VULKAN
+        && rcfg.overlay_mode == FUEL_OVERLAY_ALWAYS_HIDE
+        && fabsf(rcfg.controller_deadzone - 0.22f) < 1e-3f
+        && !rcfg.audio_enabled
+        && rcfg.show_fps && rcfg.show_ram && rcfg.show_cpu,
+        "expanded launcher config fields roundtrip");
+
+    FuelTelemetryState tm;
+    fuel_telemetry_init(&tm);
+    fuel_telemetry_sample(&tm, 1.0 / 60.0, &rcfg);
+    CHECK(strstr(tm.hud_text, "FPS ") != NULL
+        && strstr(tm.hud_text, "RAM ") != NULL
+        && strstr(tm.hud_text, "CPU ") != NULL,
+        "telemetry formats FPS, RAM and CPU HUD string");
     (void)remove("_output/fuel_runtime.cfg");
 }
 

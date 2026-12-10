@@ -253,6 +253,53 @@ bool fuel_android_load_saved_asset_root(
     return fuel_uri_to_posix_path(line, out_path, out_cap);
 }
 
+void fuel_android_config_defaults(FuelAndroidConfig *out_cfg) {
+    if (!out_cfg) {
+        return;
+    }
+    out_cfg->res_scale = 0.0f; /* Auto-pick dynamically from surface dimensions */
+    out_cfg->target_hz = 60u;
+    out_cfg->fixed_physics_hz = 60.0;
+    out_cfg->backend = FUEL_GFX_BACKEND_AUTO;
+    out_cfg->overlay_mode = FUEL_OVERLAY_AUTO;
+    out_cfg->controller_deadzone = 0.15f;
+    out_cfg->audio_enabled = true;
+    out_cfg->vsync = true;
+    out_cfg->show_fps = false;
+    out_cfg->show_ram = false;
+    out_cfg->show_cpu = false;
+}
+
+static FuelGfxBackendKind parse_backend(const char *val) {
+    if (strcmp(val, "vulkan") == 0) return FUEL_GFX_BACKEND_VULKAN;
+    if (strcmp(val, "gles") == 0) return FUEL_GFX_BACKEND_GLES;
+    if (strcmp(val, "headless") == 0) return FUEL_GFX_BACKEND_HEADLESS;
+    return FUEL_GFX_BACKEND_AUTO;
+}
+
+static const char *backend_to_str(FuelGfxBackendKind kind) {
+    switch (kind) {
+    case FUEL_GFX_BACKEND_VULKAN: return "vulkan";
+    case FUEL_GFX_BACKEND_GLES: return "gles";
+    case FUEL_GFX_BACKEND_HEADLESS: return "headless";
+    default: return "auto";
+    }
+}
+
+static FuelTouchOverlayMode parse_overlay_mode(const char *val) {
+    if (strcmp(val, "show") == 0) return FUEL_OVERLAY_ALWAYS_SHOW;
+    if (strcmp(val, "hide") == 0) return FUEL_OVERLAY_ALWAYS_HIDE;
+    return FUEL_OVERLAY_AUTO;
+}
+
+static const char *overlay_to_str(FuelTouchOverlayMode mode) {
+    switch (mode) {
+    case FUEL_OVERLAY_ALWAYS_SHOW: return "show";
+    case FUEL_OVERLAY_ALWAYS_HIDE: return "hide";
+    default: return "auto";
+    }
+}
+
 bool fuel_android_load_config(
     const char *config_dir,
     FuelAndroidConfig *out_cfg
@@ -260,9 +307,7 @@ bool fuel_android_load_config(
     if (!out_cfg) {
         return false;
     }
-    out_cfg->res_scale = 0.0f; /* Auto-pick dynamically from surface dimensions */
-    out_cfg->target_hz = 60u;
-    out_cfg->fixed_physics_hz = 60.0;
+    fuel_android_config_defaults(out_cfg);
 
     if (!config_dir || !*config_dir) {
         return false;
@@ -290,7 +335,7 @@ bool fuel_android_load_config(
                 }
             } else if (strcmp(key, "target_hz") == 0) {
                 unsigned hz = 0u;
-                if (sscanf(val, "%u", &hz) == 1 && hz >= 30u && hz <= 240u) {
+                if (sscanf(val, "%u", &hz) == 1 && (hz == 0u || (hz >= 30u && hz <= 240u))) {
                     out_cfg->target_hz = (uint32_t)hz;
                 }
             } else if (strcmp(key, "fixed_physics_hz") == 0) {
@@ -298,9 +343,70 @@ bool fuel_android_load_config(
                 if (sscanf(val, "%lf", &phz) == 1 && phz >= 30.0 && phz <= 240.0) {
                     out_cfg->fixed_physics_hz = phz;
                 }
+            } else if (strcmp(key, "backend") == 0) {
+                out_cfg->backend = parse_backend(val);
+            } else if (strcmp(key, "overlay_mode") == 0) {
+                out_cfg->overlay_mode = parse_overlay_mode(val);
+            } else if (strcmp(key, "deadzone") == 0) {
+                float dz = 0.15f;
+                if (sscanf(val, "%f", &dz) == 1 && dz >= 0.0f && dz <= 0.45f) {
+                    out_cfg->controller_deadzone = dz;
+                }
+            } else if (strcmp(key, "audio") == 0) {
+                out_cfg->audio_enabled = (strcmp(val, "0") != 0 && strcmp(val, "false") != 0);
+            } else if (strcmp(key, "vsync") == 0) {
+                out_cfg->vsync = (strcmp(val, "0") != 0 && strcmp(val, "false") != 0);
+            } else if (strcmp(key, "show_fps") == 0) {
+                out_cfg->show_fps = (strcmp(val, "1") == 0 || strcmp(val, "true") == 0);
+            } else if (strcmp(key, "show_ram") == 0) {
+                out_cfg->show_ram = (strcmp(val, "1") == 0 || strcmp(val, "true") == 0);
+            } else if (strcmp(key, "show_cpu") == 0) {
+                out_cfg->show_cpu = (strcmp(val, "1") == 0 || strcmp(val, "true") == 0);
             }
         }
     }
+    fclose(fp);
+    return true;
+}
+
+bool fuel_android_save_config(
+    const char *config_dir,
+    const FuelAndroidConfig *cfg
+) {
+    if (!config_dir || !*config_dir || !cfg) {
+        return false;
+    }
+    char cfg_file[1024];
+    if (!join_path_file(cfg_file, sizeof(cfg_file), config_dir, "fuel_runtime.cfg")) {
+        return false;
+    }
+    FILE *fp = fopen(cfg_file, "wb");
+    if (!fp) {
+        return false;
+    }
+    fprintf(fp,
+        "res_scale=%.2f\n"
+        "target_hz=%u\n"
+        "fixed_physics_hz=%.0f\n"
+        "backend=%s\n"
+        "overlay_mode=%s\n"
+        "deadzone=%.2f\n"
+        "audio=%d\n"
+        "vsync=%d\n"
+        "show_fps=%d\n"
+        "show_ram=%d\n"
+        "show_cpu=%d\n",
+        cfg->res_scale,
+        cfg->target_hz,
+        cfg->fixed_physics_hz,
+        backend_to_str(cfg->backend),
+        overlay_to_str(cfg->overlay_mode),
+        cfg->controller_deadzone,
+        cfg->audio_enabled ? 1 : 0,
+        cfg->vsync ? 1 : 0,
+        cfg->show_fps ? 1 : 0,
+        cfg->show_ram ? 1 : 0,
+        cfg->show_cpu ? 1 : 0);
     fclose(fp);
     return true;
 }

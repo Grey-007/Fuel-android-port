@@ -4,14 +4,23 @@ import android.app.NativeActivity;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.hardware.input.InputManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
+import android.view.Gravity;
 import android.view.InputDevice;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -22,6 +31,15 @@ public class FuelNativeActivity extends NativeActivity implements InputManager.I
     private Uri activeTreeUri;
     private InputManager inputManager;
     private boolean lastControllerConnected = false;
+    private TextView telemetryHudView;
+    private final Handler hudHandler = new Handler(Looper.getMainLooper());
+    private final Runnable hudPoller = new Runnable() {
+        @Override
+        public void run() {
+            updateTelemetryHud();
+            hudHandler.postDelayed(this, 250L);
+        }
+    };
 
     static {
         System.loadLibrary("fuel_android");
@@ -29,11 +47,13 @@ public class FuelNativeActivity extends NativeActivity implements InputManager.I
 
     private native void nativeOnAssetRootSelected(String pathOrUri);
     private native void nativeSetControllerConnected(boolean connected);
+    private native String nativeGetTelemetryText();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
+        setupTelemetryHudView();
         syncControllerState(true);
         String discovered = findExistingAssetRoot();
         if (discovered != null) {
@@ -48,14 +68,58 @@ public class FuelNativeActivity extends NativeActivity implements InputManager.I
             inputManager.registerInputDeviceListener(this, null);
         }
         syncControllerState(true);
+        hudHandler.post(hudPoller);
     }
 
     @Override
     protected void onPause() {
+        hudHandler.removeCallbacks(hudPoller);
         if (inputManager != null) {
             inputManager.unregisterInputDeviceListener(this);
         }
         super.onPause();
+    }
+
+    private void setupTelemetryHudView() {
+        telemetryHudView = new TextView(this);
+        telemetryHudView.setTypeface(Typeface.MONOSPACE);
+        telemetryHudView.setTextSize(12f);
+        telemetryHudView.setTextColor(Color.parseColor("#34D399"));
+        telemetryHudView.setBackgroundColor(Color.parseColor("#B0101820"));
+        int px = Math.round(8f * getResources().getDisplayMetrics().density);
+        telemetryHudView.setPadding(px, px / 2, px, px / 2);
+        telemetryHudView.setVisibility(View.GONE);
+        telemetryHudView.setClickable(false);
+        telemetryHudView.setFocusable(false);
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.START
+        );
+        lp.leftMargin = px;
+        lp.topMargin = px;
+        addContentView(telemetryHudView, lp);
+    }
+
+    private void updateTelemetryHud() {
+        if (telemetryHudView == null) {
+            return;
+        }
+        String text = null;
+        try {
+            text = nativeGetTelemetryText();
+        } catch (UnsatisfiedLinkError ignored) {
+            return;
+        }
+        if (text != null && !text.isEmpty()) {
+            telemetryHudView.setText(text);
+            if (telemetryHudView.getVisibility() != View.VISIBLE) {
+                telemetryHudView.setVisibility(View.VISIBLE);
+            }
+        } else if (telemetryHudView.getVisibility() != View.GONE) {
+            telemetryHudView.setVisibility(View.GONE);
+        }
     }
 
     @Override
