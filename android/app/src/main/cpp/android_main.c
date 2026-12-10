@@ -46,23 +46,25 @@ static void handle_cmd(struct android_app *app, int32_t cmd) {
     switch (cmd) {
     case APP_CMD_INIT_WINDOW:
         if (app->window != NULL) {
-            uint32_t w = (uint32_t)ANativeWindow_getWidth(app->window);
-            uint32_t h = (uint32_t)ANativeWindow_getHeight(app->window);
-            fuel_android_on_window_created(&host->runtime, w, h, FUEL_GFX_BACKEND_AUTO);
-            LOGI("Window initialized: %ux%u backend=%s gpu=%s",
-                host->runtime.surface_w,
-                host->runtime.surface_h,
-                host->runtime.gfx.caps.backend_name,
-                host->runtime.vk_info.device_found ? host->runtime.vk_info.device_name : "software");
+            int32_t w = ANativeWindow_getWidth(app->window);
+            int32_t h = ANativeWindow_getHeight(app->window);
+            if (w > 0 && h > 0) {
+                fuel_android_on_window_created(&host->runtime, (uint32_t)w, (uint32_t)h, FUEL_GFX_BACKEND_AUTO);
+                LOGI("Window initialized: %ux%u backend=%s gpu=%s",
+                    host->runtime.surface_w,
+                    host->runtime.surface_h,
+                    host->runtime.gfx.caps.backend_name,
+                    host->runtime.vk_info.device_found ? host->runtime.vk_info.device_name : "software");
+            }
         }
         break;
     case APP_CMD_WINDOW_RESIZED:
         if (app->window != NULL) {
-            fuel_android_on_window_resized(
-                &host->runtime,
-                (uint32_t)ANativeWindow_getWidth(app->window),
-                (uint32_t)ANativeWindow_getHeight(app->window)
-            );
+            int32_t w = ANativeWindow_getWidth(app->window);
+            int32_t h = ANativeWindow_getHeight(app->window);
+            if (w > 0 && h > 0) {
+                fuel_android_on_window_resized(&host->runtime, (uint32_t)w, (uint32_t)h);
+            }
         }
         break;
     case APP_CMD_TERM_WINDOW:
@@ -95,9 +97,10 @@ void android_main(struct android_app *app) {
     uint64_t prev_ms = fuel_monotonic_ms();
     while (1) {
         int events = 0;
-        struct android_poll_source *source = NULL;
+        void *poll_data = NULL;
         int timeout_ms = (host.runtime.lifecycle == FUEL_ANDROID_STATE_RESUMED && host.runtime.has_window) ? 0 : -1;
-        while (ALooper_pollOnce(timeout_ms, NULL, &events, (void **)&source) >= 0) {
+        while (ALooper_pollOnce(timeout_ms, NULL, &events, &poll_data) >= 0) {
+            struct android_poll_source *source = (struct android_poll_source *)poll_data;
             if (source != NULL) {
                 source->process(app, source);
             }
