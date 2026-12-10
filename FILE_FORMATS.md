@@ -2,7 +2,7 @@
 
 > **Documentation Standard:** Only directly observed byte offsets, magic bytes, file counts, and sizes are recorded as verified facts. Any hypotheses or external references not yet verified against workspace files must be explicitly labeled **Hypothesis / Unverified**.
 >
-> **Current Status:** **Phase 2 Complete** & **Phase 3 (Steps 3A–3D)** complete (`_tools/dpc_inspect.py` verified multi-block `.DPC` layout & 15,930 LZSS objects across `LMENU`, `RTC/TELEPORT_HELICO`, `BIKE`, and `USA1`; `_tools/sdx_inspect.py` verified all 6 `.sdx` soundbanks). Safe selective unpacker (`_tools/dpc_unpack.py`) & StreamingPool / `class_crc` asset decoder queued next.
+> **Current Status:** **Phase 2 Complete** & **Phase 3 (Steps 3A–3E)** complete (`_tools/dpc_unpack.py` selective unpacker & `_tools/shader_inspect.py` HLSL analyzer verified; `0x57b1f99e` DXT1/BC1 texture format & StreamingPool 28B sector table mapped). Final `.tsc`/`.pc` parser & Phase 4 unlock queued next.
 
 ---
 
@@ -128,9 +128,12 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
         - `RTC/TELEPORT_HELICO.DPC`: `3/3` blocks (`675/675` objects, `0` LZSS), `BlocksEnd == 0x4a5800` (no StreamingPool; `0x329ecce8` and `0x57b1f99e` payloads stored inline).
         - `DATAS/BIKE.DPC`: `2/2` blocks (`4,184/4,184` objects), **`2,362/2,362` LZSS exact**, `StreamingPool @ 0x006e000` (`329,613,312` B / `314.34 MiB`).
         - `WORLD/USA1.DPC`: `5/5` blocks (`25,521/25,521` objects), **`13,564/13,564` LZSS exact**, `StreamingPool @ 0x3825800` (`660,154,368` B / `629.57 MiB`).
-      - **Streaming Pool Header (`0x0800 + header[0x110]`):** When `BlocksEnd < file_size`, the remaining archive region starts with a 16-byte header `(u32 buf_size = 0x80000 [512 KiB], u32 sector_size = 0x800, u32 n_a, u32 n_b)` (`n_a=12544, n_b=1923` in `BIKE.DPC`; `n_a=16044, n_b=6725` in `USA1.DPC`), followed by index arrays and 16-byte sector-range descriptors (`0x1deb9..0x1df01`, etc.) referencing the streamed bulk asset payloads.
-      - **Observed Major `class_crc` Types:** `0x57b1f99e` (bulk/texture/mesh metadata stubs in `BIKE.DPC` [`link=32B` × 959], inline payloads up to `31.01 MiB` dec in `USA1.DPC`), `0xe53ac75f` (`17.90 MiB` inline in `USA1.DPC`), `0x86b29c80` (`9.97 MiB` dec in `USA1.DPC`), `0x329ecce8` (`3.28 MiB` inline in `RTC`), `0x8362982b` (`172 B` material/color structs), `0x85d02528`, `0x52b12eb5` (node transforms), `0x52f79f96` (`V:LINK` / `V:WHEEL` / `RTC` descriptors), `0xd73b85ec`, `0xe48c96a6`, `0x73dc6a13`.
-    - **Next `.DPC` Steps:** Decode the StreamingPool index table (`n_a`, `n_b`) and inspect `0x57b1f99e` / texture & mesh object headers for Adreno 650 format mapping.
+      - **Streaming Pool Header & 28-Byte Sector Descriptors (`0x0800 + header[0x110]`):** When `BlocksEnd < file_size`, the region begins with `(u32 buf_size = 0x80000 [512 KiB], u32 sector_size = 0x800, u32 n_a, u32 n_b)` (`n_a=12544, n_b=1923` in `BIKE.DPC`; `n_a=16044, n_b=6725` in `USA1.DPC`), followed by `n_a × uint32` lookup indices (`arr_a`, sentinel `0xffffffff`) and 28-byte (`7 × uint32`) pool descriptors `(flags_or_size, -1, -1, -1, start_sector, end_sector, seq_id)` (e.g., `BIKE.DPC` `pool[1]` -> sectors `[0x1df01..0x1df2f]`, verified at `0x1df01 * 2048 = 0x0ef80800` holding a standard 24-byte-prefixed `0x329ecce8` object of `92,242` B). Pool sector spans reach exact EOF (`0x2758c * 2048 = 0x13ac6000` in `BIKE.DPC`).
+      - **`0x57b1f99e` Texture Asset Format (Verified on `RTC/TELEPORT_HELICO.DPC` & `DATAS/LMENU.DPC`):**
+        - `link` (32 bytes): `+0x00=object_crc`, `+0x04..+0x0B` packed width/height (`0x00200000` -> `32×32`, `0x00400000` -> `64×64`), `+0x0C=data_size` (`696` B for `32×32` full DXT1 mip chain; `2,744` B for `64×64` full DXT1 mip chain), `+0x18..+0x1F` format/mip metadata (`0e 05 04 03 0e 00` for `32×32`, `0e 06 04 03 0e 00` for `64×64`).
+        - Payload: raw **DXT1 (`BC1`)** mipmapped texture blocks (`8` bytes per `4×4` block, exact mip sum down to `1×1`). **Adreno 650 note:** Snapdragon 870 Vulkan supports `VK_FORMAT_BC1_*` (`textureCompressionBC`) natively in hardware.
+      - **Observed Major `class_crc` Types:** `0x57b1f99e` (DXT1/BCn textures — inline in `RTC`/`LMENU`/`USA1`, 32B stubs in `BIKE`), `0xe53ac75f` (`17.90 MiB` inline in `USA1.DPC`), `0x86b29c80` (`9.97 MiB` dec in `USA1.DPC`), `0x329ecce8` (geometry/bulk buffers — `3.28 MiB` inline in `RTC`, `92,242` B in `BIKE` pool sector `0x1df01`), `0x8362982b` (`172 B` material/color structs), `0x85d02528`, `0x52b12eb5` (node transforms), `0x52f79f96` (`V:LINK` / `V:WHEEL` / `RTC` descriptors), `0xd73b85ec`, `0xe48c96a6`, `0x73dc6a13`.
+    - **Next `.DPC` Steps:** Map `arr_a` -> `pool[28B]` object linkage and `0x7f810` directory table in `BIKE.DPC`/`USA1.DPC`.
 
 ### 2.2 `.bik` Video Containers (`VIDEOS/720P/`)
 - **Status:** `Verified (Phase 2)`
@@ -158,7 +161,10 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
 
 ### 2.5 Shaders (`.vhl`, `.phl`, `.h`, `.psh`), Localization (`.pc`), Params & Configs
 - **Status:** `Verified (Phase 2)`
-- **Shaders (`shaders/*.vhl`, `*.phl`, `*.h`, `*.psh`):** **100% plain-text HLSL** vertex shaders (`.vhl`), pixel shaders (`.phl`), and include headers (`.h`, e.g. `hlsl_math.h`, `hlsl_shadow.h`), matching `FUEL.exe`'s runtime `D3DXCompileShaderFromFileA` import! (`shaders/fx.psh` is a 52-byte plain-text deprecation notice.)
+- **Shaders (`shaders/*.vhl`, `*.phl`, `*.h`, `*.psh` — Inventory via `_tools/shader_inspect.py`):**
+  - **95 files** (`10,903` lines, `321,459` B): `35` `.vhl` (`3,707` lines), `32` `.phl` (`3,029` lines), `27` `.h` (`4,166` lines), `1` `.psh` (52-byte deprecation notice).
+  - **201 vertex/pixel entrypoints** (`vh_*` / `ph_*` across 67 files), led by `#include "hlsl_math.h"` (`39` refs), `"hlsl_shadow.h"` (`25`), `"sfx.h"` (`16`), `"hlsl_lighting.h"` (`15`), `"scattering.h"` (`9`).
+  - **Adreno 650 Compatibility Footprint:** `half` precision already used in `48` files; `tex2D` (`27`), `register(c/s)` (`5`), `VPOS` (`4`), `texCUBE`/`tex2Dproj`/`clip` (`3` each), `tex3D` (`2`), `asm {}` blocks (`2`), `ddx/ddy` & `fixed` (`1` each). Highly amenable to SPIR-V compilation / DX9-to-Vulkan translation.
 - **Localization (`trtext/*.pc`):** **100% plain-text** string tables (`FreeLanguage`, `TT <id> "<string>"`).
 - **Other Text Files:** `AutoMesh/*.txt` (plain-text procedural placement rules), `WORLD/*.IWR` (plain-text `CR2` / `DB:` node refs), `FUEL.exe.cfg` (296-byte XML `<Liveconfig>` with `<titleid>434D082F</titleid>`).
 - **Binary Misc:** `DftMap.map` (528 B, `0x00=0x0210`, `0x04=1`, `0x08=3`, `0x0C=17`, followed by 12-byte records); `setup.cfg` (`739,944` B, binary header `0x00=0x80000003` + UTF-16LE `"FUEL"` at `0x1C`); `dfe` (`12,018` B, high-entropy binary).

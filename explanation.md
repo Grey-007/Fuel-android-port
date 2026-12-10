@@ -335,3 +335,40 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Proceed to **Phase 3 (Step 3E)**: decode the `.DPC` StreamingPool index layout (`n_a`, `n_b` tables) and `0x57b1f99e` / texture & mesh `class_crc` payloads (critical for Adreno 650 texture/geometry compatibility), and implement safe selective extraction in `_tools/dpc_unpack.py` alongside HLSL shader inventory (`shaders/*.vhl`/`*.phl`).
+
+---
+
+## Entry #009 — `2026-12-10T09:20:48Z` | Phase 3 (Step 3E): StreamingPool & DXT1 Texture Mapping, `_tools/dpc_unpack.py`, and HLSL Shader Survey
+
+### 1. Requested
+- Proceed with Phase 3 (Step 3E) per `plan.md`: decode `.DPC` StreamingPool tables and `0x57b1f99e` texture/mesh payloads for Adreno 650 compatibility, implement safe selective extraction (`_tools/dpc_unpack.py`), and build an HLSL shader inventory (`_tools/shader_inspect.py`).
+
+### 2. Commands & Actions Executed
+- **Probed StreamingPool & `0x57b1f99e` payloads (read-only):**
+  - Inspected `DATAS/BIKE.DPC` StreamingPool (`0x6e000` header, `arr_a` `12,544` indices, 28-byte sector descriptors `[u0, -1, -1, -1, start_sec, end_sec, seq_id]` reaching exact EOF `0x2758c * 2048 = 0x13ac6000`).
+  - Inspected `RTC/TELEPORT_HELICO.DPC` inline `0x57b1f99e` textures (`0xd098b13a` `32×32`, `0xabf0c0e0` `64×64`).
+- **Created:**
+  - `_tools/dpc_unpack.py` — bounded-memory selective `.DPC` unpacker (read-only `'rb'`, per-item & total MiB caps, path sanitization into `_extracted/`, automatic LZSS decompression, and `--pool-sector` extraction).
+  - `_tools/shader_inspect.py` — read-only HLSL analyzer for `shaders/` (`.vhl`, `.phl`, `.h`, `.psh`).
+- **Executed:**
+  - `python3 _tools/dpc_unpack.py DATAS/LMENU.DPC --max-items 10`
+  - `python3 _tools/dpc_unpack.py RTC/TELEPORT_HELICO.DPC --class-crc 57b1f99e --max-items 2`
+  - `python3 _tools/dpc_unpack.py DATAS/BIKE.DPC --pool-sector 0x1df01`
+  - `python3 _tools/dpc_unpack.py DATAS/BIKE.DPC --list --block 1 --class-crc 52f79f96 --max-items 5`
+  - `python3 _tools/shader_inspect.py`
+- **Updated:**
+  - `FILE_FORMATS.md`, `plan.md`, and `explanation.md` (Entry #009).
+
+### 3. Key Technical Findings
+- **StreamingPool Table & Sector Payloads (`DATAS/BIKE.DPC`):**
+  - `pool[1]` (`sec=[0x1df01..0x1df2f]`) verified at `0x1df01 * 2048 = 0x0ef80800`: stores a standard 24-byte-prefixed `0x329ecce8` object (`92,242` B unpacked into `_extracted/BIKE/pool_sec_1df01_cls_329ecce8_obj_e10f84ec.bin`).
+  - Descriptor table transitions at `0x7f810` (`768` entries) into a directory/metadata region (`0x52b12eb5`).
+- **Texture Format (`0x57b1f99e`):**
+  - Verified exact **DXT1 (`BC1`)** mipmapped texture payloads (`696` B for `32×32`, `2,744` B for `64×64` down to `1×1`) with dimensions and sizes in the 32-byte `link` header (`VK_FORMAT_BC1_*` supported natively in hardware on Adreno 650 Vulkan).
+- **HLSL Shader Inventory (`shaders/`):**
+  - **95 files** (`10,903` lines, `321,459` B) and **201 vertex/pixel entrypoints** across 67 `.vhl`/`.phl` files.
+  - `48` files already use `half` precision (Adreno 650 FP16-friendly); only `2` files use `asm {}` blocks and `4` use `VPOS`, making HLSL → SPIR-V translation clean.
+- **Current Status:** Phase 3 Steps 3A–3E complete; `_extracted/` verified ignored by `.gitignore`; zero original game files modified.
+
+### 4. Next Step (According to `plan.md`)
+- Proceed to **Phase 3 (Step 3F — Final Phase 3 Closure)**: build `_tools/tsc_inspect.py` to index `.tsc` scripts (`GameTsc/Interface/`, `GameTsc/Story/`, `Param/`) and `trtext/*.pc` localization tables (capturing UI/aspect-ratio layout cues for `2880×1800` `16:10`), run full Phase 3 verification checks, and unlock **Phase 4**.

@@ -66,7 +66,7 @@
 ---
 
 ## Phase 3: Safe, Read-Only Unpacker & Parser Scripts (`_tools/`)
-**Status:** 🔄 **In Progress — Steps 3A–3D Complete** (`_tools/scan_containers.py`, `_tools/extract_sample.py`, `_tools/asobo_lzss.py`, `_tools/dpc_inspect.py`, and `_tools/sdx_inspect.py` verified; StreamingPool/asset unpacker `_tools/dpc_unpack.py` & `.tsc`/`.sdx` decoders queued)
+**Status:** 🔄 **In Progress — Steps 3A–3E Complete** (`_tools/scan_containers.py`, `_tools/extract_sample.py`, `_tools/asobo_lzss.py`, `_tools/dpc_inspect.py`, `_tools/sdx_inspect.py`, `_tools/dpc_unpack.py`, and `_tools/shader_inspect.py` verified; final `.tsc`/`.pc` parser & Phase 3 sign-off queued)
 
 ### Entry Criteria
 - Phase 2 complete with documented header/table structures in `FILE_FORMATS.md`. *(Satisfied.)*
@@ -80,9 +80,10 @@
    - **Step 3B (Completed):** `_tools/extract_sample.py` — bounded read-only sample extractor (`<= 3` entries, `<= 1 MiB` each into `_extracted_samples/`) with Sector 0 bounds validation and Block 0 object walking.
    - **Step 3C (Completed):** `_tools/asobo_lzss.py` — verified Asobo Adaptive 30-Bit LZSS decompressor module (`100%` exact across `3,801` Block 0 entries in `LMENU.DPC`, `BIKE.DPC`, `QUAD.DPC`).
    - **Step 3D (Completed):** `_tools/dpc_inspect.py` & `_tools/sdx_inspect.py` — multi-block `.DPC` walker/cataloger (verified `15,930` LZSS objects across `LMENU`, `RTC/TELEPORT_HELICO`, `BIKE`, `USA1` + mapped StreamingPool header) and `.sdx` TOC validator (verified all `539` entries across `01..06.sdx`).
-   - **Step 3E+ (Queued):**
-     - `_tools/dpc_unpack.py`: selective read-only extraction (including StreamingPool resolution & texture/mesh inspection) into `_extracted/` with path-traversal sanitization (`..` guards).
-     - `_tools/tsc_inspect.py` / `_tools/sdx_unpack.py` / `_tools/shader_inspect.py`: parsers for configuration, text localization (`trtext/*.pc`), dialog `.sdx` audio export, and HLSL shader inventory for Adreno 650.
+   - **Step 3E (Completed):** `_tools/dpc_unpack.py` & `_tools/shader_inspect.py` — bounded selective `.DPC` unpacker (verified block objects, LZSS decompression, and StreamingPool sector `0x1df01` extraction into `_extracted/`) and HLSL shader feature/entrypoint analyzer (`95` files, `201` entrypoints, `48` FP16 `half` shaders, `2` `asm` blocks).
+   - **Step 3F (Queued — Phase 3 Closure):**
+     - `_tools/tsc_inspect.py`: read-only parser/indexer for `.tsc` scripts (`GameTsc/`, `Param/`) and `trtext/*.pc` localization tables (`16:10` UI/layout & mission asset references).
+     - Full Phase 3 verification run & documentation sign-off before unlocking Phase 4.
 3. **Validation & Verification:**
    - Run automated read-only verification tests against representative archives (`DATAS/`, `WORLD/`, `RTC/`) confirming offset bounds, decompression integrity, and zero writes to original game folders.
 4. **Target Hardware Alignment ([HARDWARE_TARGET.md](HARDWARE_TARGET.md)):**
