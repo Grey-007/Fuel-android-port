@@ -594,3 +594,26 @@
 
 ### 4. Next Step
 - Set `origin` once user specifies `<REPO_NAME>`, test SSH authentication when confirmed, and resume **Phase 4 Milestone 4C (`gameplay`)** per `plan.md`.
+
+
+---
+
+## Entry #017 — `2026-12-10T10:24:28Z` | Verified GitHub SSH Authentication (`Grey-007`) & Configured `~/.ssh/config`
+
+### 1. Requested
+- Verify that the newly added GitHub SSH key works and push the repository.
+
+### 2. Commands & Actions Executed
+- Added `github.com` host key to `~/.ssh/known_hosts` and verified authentication:
+  - `ssh -T -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new git@github.com`
+- Configured `~/.ssh/config` (`chmod 600`) for `Host github.com` -> `IdentityFile ~/.ssh/id_ed25519`, `IdentitiesOnly yes`, and re-verified `ssh -T git@github.com` across fresh shell sessions.
+- Checked `git remote -v` and `git branch -vv`.
+- Appended Entry #017 to `explanation.md` and committed cleanly.
+
+### 3. Key Findings & Current Status
+- SSH authentication succeeded: `Hi Grey-007! You've successfully authenticated, but GitHub does not provide shell access.`
+- `git remote -v` is still empty (`origin` is not configured yet) and the GitHub `<REPO_NAME>` has not been specified yet, so `git push` could not run without guessing the remote repository name.
+- System SSH host keys (`/etc/ssh/ssh_host_*`) and all original game files remain untouched.
+
+### 4. Next Step
+- Obtain `<REPO_NAME>` from the user, run `git remote add origin git@github.com:Grey-007/<REPO_NAME>.git`, and push `master`.
