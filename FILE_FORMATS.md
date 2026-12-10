@@ -186,3 +186,23 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
     - Input: `DINPUT8.dll` (`DirectInput8Create`) + `XINPUT1_3.dll` (2 ordinal imports).
     - Live / Net / OS: `xlive.dll` (79 ordinal imports; local `xlive.dll` is PE32 `x86`, timestamp `0x52adc0ed`), `WS2_32.dll` (23), `ODBC32.dll` (13), `AVIFIL32.dll` (10), `MSVFW32.dll` (1), `KERNEL32.dll` (136), `USER32.dll` (50), `GDI32.dll` (4), `ADVAPI32.dll` (6), `SHELL32.dll` (2), `SHLWAPI.dll` (2), `ole32.dll` (4), `OLEAUT32.dll` (2), `COMCTL32.dll` (1).
 - **Adreno 650 Target Implication:** Confirms **Direct3D 9** + runtime HLSL shader sources (`shaders/*.vhl`, `*.phl`, `*.h`), making a **D3D9 → Vulkan** backend (with HLSL → SPIR-V translation tuned for Adreno 650 TBDR and `2880×1800` `16:10` scaling) the cleanest path for Phase 4.
+
+### 2.7 Vehicle Roster, Physics Parameters & Archive Grouping
+- **Master Roster (`GameTsc/Story/VehiclesDef.tsc`, `1,305` lines, exported from `Fuel_LogicData.xls`):**
+  - Defines **83 vehicles** across `BIKE` (`15`), `QUAD` (`13`), `TRUCK` (`13`), `BUGGY` (`12`), `MUSCLE` (`11`), `SUV` (`9`), `UNKNOWN` (`8`), `DRAGSTER` (`1`), and `HYDRO` (`1`).
+  - Each vehicle is keyed by a symbolic ID (`MESH_ID_<TYPE>_<TERRAIN>_<NUM>`, e.g. `MESH_ID_MUSCLE_ROAD_6`, `MESH_ID_BIKE_OFF_5`, `MESH_ID_VEH_TEST_1..5`) and groups 6 directives:
+    1. `AddVehicleInfo <mesh_id> <class> <terrain> <num> <veh_code> <tt_id> <tier> <ui_group>` (links to `trtext/tt*.pc` `TT` IDs `15000..15082`; spare placeholder slots `15083..15086` `"Vehicle87..90"` precede `15099 "END OF INDEX"`).
+    2. `AddVehicleParams <mesh_id> <dyn_class> <skel_class> <pilot_skin> <wheelf_lib> <wheelr_lib> <hull_lib>` (e.g., `BIKE_OFF_5_DYN`, `BIKE_OFF_5_SKEL`, `IT_PILOT_SKIN`, `BIKE_OFF_5_WHEELF`, `BIKE_OFF_5_WHEELR`, `BIKE_OFF_5_HULL`, or `NAME_NULL`).
+    3. `AddVehicleGPS <mesh_id> <gps_icon_type>` (`BUGGY`, `X4X4`, `ATV`, `MBIKE`).
+    4. `AddVehicleUnlock <mesh_id> <cost> "<hub>" "<unlock_code>"` (paired with `GameTsc/Story/VehiclesUnlock.tsc`).
+    5. `AddVehicleInterfaceParams <mesh_id> <7 float stats>` (UI bars in `GarageVehiclePerformanceInfos.tsc`).
+    6. `AddVehicleColor <mesh_id> <R..G..B..>` (`10` livery colors per vehicle).
+- **Physics & Handling Table (`Param/VehiclesParam.tsc`, `56,442` lines):**
+  - Contains **83 contiguous 680-line blocks** matching the 83 `VehiclesDef.tsc` keys 1-to-1 (`83/83`).
+  - Each block starts with `VehiclePP 0 "<MESH_ID>"` followed by `VehiclePP 1 .. VehiclePP 678 <value>` scalar handling/chassis/suspension/wheel parameters.
+- **Class Inheritance (`clone.tsc`, `279` vehicle lines):**
+  - Declares per-vehicle runtime classes via `cloneclass <VEH>_DYN IT_Dyn_Vehicle_G` and `cloneclass <VEH>_SKEL BaseAgent_G` (plus `IT_TESTCAR BaseAgent_G`).
+- **Category Archives & Rig Descriptors (`GameTsc/Story/*Lib.tsc` + `DATAS/*.DPC`):**
+  - Vehicles are grouped into category `.DPC` containers via `OpenBFS DATAS\<TYPE>` (`BIKE`, `QUAD`, `BUGGY`, `TRUCK`, `MUSCLE`, `SUV`, `BONUS1`, `VEH`), each loading `GAMEOBJ\<VEH>` and `CHARACTERS\LIVERY_LIBS\<VEH>` pairs.
+  - Inside `DATAS/BIKE.DPC` (verified in `_extracted_samples/BIKE/` and `_tools/dpc_inspect.py`), `0x52f79f96` descriptors define rig/LOD links (`V:LINK`, `V:LINKMM`, `V:WHEEL` for `FORK_F`, `SUSP_R`, `SUSPB`, `WHEELF`, `LightF1`, `ADD1`), paired with `0x52b12eb5` transforms, `0x57b1f99e` DXT1 textures, and `0x329ecce8` geometry buffers (streamed via `StreamingPool`, e.g., `_extracted/BIKE/pool_sec_1df01_cls_329ecce8_obj_e10f84ec.bin`).
+- **Cloning/Modifying vs Adding a New Slot:** Modifying or cloning an existing entry (such as one of the `5` pre-wired `MESH_ID_VEH_TEST_1..5` / `UNKNOWN` entries or an existing vehicle in `DATAS/*.DPC`) is cleaner and safer than adding a brand-new slot, as a new slot must remain synchronized across `VehiclesDef.tsc`, a 679-line `VehiclePP` block, `clone.tsc`, `trtext/tt*.pc` (`150xx`), `*Lib.tsc`, and binary `DATAS/*.DPC` `GAMEOBJ`/`LIVERY_LIBS` entries.

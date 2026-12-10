@@ -432,3 +432,35 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Begin **Phase 4 (Milestone 4A — `entrypoint` Architecture)**: design a portable, modular library/prototype layout (pure `.DPC`/`.sdx`/`.tsc` readers decoupled from CLI/runtime layers, `recomp-kit` / Ghidra Win32-stub + capability-driven Direct3D 9-to-Vulkan backend plan benchmarked on Adreno 650, `ccache`/CI workflow skeleton, and incremental `entrypoint -> menu -> gameplay` bring-up).
+
+---
+
+## Entry #012 — `2026-12-10T09:32:59Z` | Read-Only Vehicle Roster, Physics & Archive Grouping Survey
+
+### 1. Requested
+- Search indexed `.tsc` data, `Param/`, and `_extracted/` samples strictly read-only for vehicle, car, bike, chassis, suspension, physics/handling, and roster/slot references.
+- Summarize matching file paths, script/parameter sections, object IDs/fields, how vehicles are grouped/indexed, and whether modifying/cloning an existing entry is cleaner than adding a new slot.
+- Update `FILE_FORMATS.md`, append to `explanation.md`, check `git status`, and commit cleanly.
+
+### 2. Commands & Actions Executed
+- **Read-only searches & inspections:**
+  - Keyword scan across `.tsc`, `.pc`, `.txt` files (`99` matching files).
+  - `read_file` on `GameTsc/Story/VehiclesDef.tsc`, `Param/VehiclesParam.tsc`, `GameTsc/Story/BikeLib.tsc`.
+  - Cross-reference script checking `VehiclesDef.tsc` (`83` entries), `VehiclesParam.tsc` (`83` `VehiclePP 0..678` blocks), `clone.tsc` (`279` vehicle lines), `Param/pp001.tsc`, `*Lib.tsc` (`9` library files), `trtext/tt01.pc` (`88` `TT 150xx` slots), `DATAS/` archive listing (`28` files), and `_extracted/`/`_extracted_samples/` `BIKE` artifacts.
+- **Updated:**
+  - `FILE_FORMATS.md` — added Section 2.7 documenting the 6-layer vehicle roster, `VehiclePP 0..678` handling table, `clone.tsc` inheritance, `*Lib.tsc` → `DATAS/*.DPC` grouping, and cloning vs new-slot analysis.
+  - `explanation.md` — appended Entry #012.
+
+### 3. Key Findings & Current Status
+- **6-Layer Vehicle Architecture:**
+  1. `GameTsc/Story/VehiclesDef.tsc` (`83` vehicles across 9 categories, `AddVehicleInfo`/`Params`/`GPS`/`Unlock`/`InterfaceParams`/`Color`, keyed by `MESH_ID_*`).
+  2. `Param/VehiclesParam.tsc` (`56,442` lines = `83` contiguous 680-line `VehiclePP 0..678` blocks, 1:1 with `VehiclesDef.tsc`).
+  3. `clone.tsc` (`279` lines declaring `<VEH>_DYN : IT_Dyn_Vehicle_G` and `<VEH>_SKEL : BaseAgent_G`).
+  4. `trtext/tt*.pc` (`TT 15000..15082` active names + `15083..15086` `"Vehicle87..90"` spare slots).
+  5. `GameTsc/Story/*Lib.tsc` (`BikeLib.tsc`, `QuadLib.tsc`, `BuggyLib.tsc`, `TruckLib.tsc`, `MuscleLib.tsc`, `SuvLib.tsc`, `Bonus1Lib.tsc`, `VehLib.tsc`) binding `GAMEOBJ\*` and `CHARACTERS\LIVERY_LIBS\*` inside `DATAS\*.DPC`.
+  6. Binary `DATAS/*.DPC` payloads (`0x52f79f96` `V:LINK`/`V:WHEEL`/`V:LINKMM`, `0x52b12eb5` transforms, `0x57b1f99e` DXT1 textures, `0x329ecce8` geometry buffers).
+- **Clone/Modify vs New Slot:** Modifying/cloning an existing vehicle (or repurposing pre-wired `MESH_ID_VEH_TEST_1..5` / `TT 15083..15086` placeholders) is cleaner and lower-risk than adding a brand-new slot across all 6 layers.
+- **Current Status:** Phase 3 Complete / Phase 4 Ready; zero original game files modified.
+
+### 4. Next Step (According to `plan.md`)
+- Begin **Phase 4 (Milestone 4A — `entrypoint` Architecture)**: design the portable modular library/prototype structure (`_tools/` pure format readers decoupled from runtime shims, `recomp-kit`/Ghidra Win32-stub + capability-driven Direct3D 9-to-Vulkan backend plan, `ccache`/CI workflow skeleton, and incremental `entrypoint -> menu -> gameplay` bring-up).
