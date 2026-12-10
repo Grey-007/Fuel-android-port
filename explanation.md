@@ -617,3 +617,24 @@
 
 ### 4. Next Step
 - Obtain `<REPO_NAME>` from the user, run `git remote add origin git@github.com:Grey-007/<REPO_NAME>.git`, and push `master`.
+
+
+---
+
+## Entry #018 — `2026-12-10T10:32:19Z` | Added `README.md`, Configured `origin` Remote & Pushed to GitHub
+
+### 1. Requested
+- Configure Git `origin` remote for `Grey-007/Fuel-android-port.git`, add a detailed `README.md`, log this action in `explanation.md`, commit cleanly, and push `master` to GitHub.
+
+### 2. Commands & Actions Executed
+- Added SSH remote and verified connectivity:
+  - `git remote add origin git@github.com:Grey-007/Fuel-android-port.git`
+  - `git ls-remote origin` (succeeded cleanly over SSH)
+- Created `README.md` documenting project rules, current Phase 1–4 progress (`Milestone 4A` & `4B` complete, `4C` next), reverse-engineered `.DPC`/LZSS/`FUEL.exe`/`shader`/`.tsc`/`.sdx` findings, Xiaomi Pad 6 benchmark baseline + multi-device portability, repository layout, CMake/Clang build commands, verification harnesses, and `_tools/` usage.
+- Appended Entry #018 to `explanation.md`, staged only `README.md` and `explanation.md`, committed cleanly, and pushed `master` (`git push -u origin master`).
+
+### 3. Key Findings & Current Status
+- `origin` remote (`git@github.com:Grey-007/Fuel-android-port.git`) verified and pushed; zero original game files, `build/`, or `_output/` artifacts committed.
+
+### 4. Next Step (According to `plan.md`)
+- Resume **Phase 4 (Milestone 4C — `gameplay`)**: world/vehicle `.DPC` + StreamingPool loading, 3D scene pass (`vh_3d`/`ph_3d`), original `Param/VehiclesParam.tsc` (`VehiclePP 0..678`) + `clone.tsc` timestep-accurate handling, `DINPUT8`/`XINPUT1_3` shims, and ARM64 thermal/memory benchmarking.
