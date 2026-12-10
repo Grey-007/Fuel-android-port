@@ -23,6 +23,7 @@ target_include_directories(native_app_glue PUBLIC
     "${ANDROID_NDK}/sources/android/native_app_glue"
 )
 set_target_properties(native_app_glue PROPERTIES C_STANDARD 11 C_EXTENSIONS ON)
+target_compile_options(native_app_glue PRIVATE -Wno-strict-prototypes)
 
 # Export ANativeActivity_onCreate cleanly from native_app_glue
 set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -u ANativeActivity_onCreate")
@@ -36,4 +37,5 @@ target_link_libraries(fuel_android PRIVATE
     m
     dl
 )
-target_compile_options(fuel_android PRIVATE -Wall -Wextra -Werror -pedantic)
+# NDK r30 android_native_app_glue.h declares void app_dummy() without (void)
+target_compile_options(fuel_android PRIVATE -Wall -Wextra -Werror -pedantic -Wno-strict-prototypes)
