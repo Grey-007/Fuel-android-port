@@ -963,3 +963,32 @@
 
 ### 4. Next Step (According to `docs/plan.md`)
 - Proceed to **Phase 7 — Step 7B (`Production AAudio Audio, Bink Video & Offline Profile Storage`)** and **Step 7C**, advancing toward **Phase 8** APK packaging.
+
+
+---
+
+## Entry #030 — `2026-12-10T17:12:00Z` | Low-End Resource Optimizations & Phase 7 Step 7B (`libaaudio.so`, `.sdx`/`.wav`/`.bik`, Offline Profile)
+
+### 1. Requested
+- Optimize CPU, RAM, and GPU overhead so the runtime runs lightly on low-end / low-RAM Android devices as well as Xiaomi Pad 6, and continue to the next step per `docs/plan.md` (**Phase 7 Step 7B**).
+
+### 2. Commands & Actions Executed
+- **Resource & Low-End Device Optimizations (`include/fuel_android.h`, `src/platform/android_bridge.c`, `src/platform/asset_locator.c`, `src/platform/telemetry.c`, `android/app/src/main/cpp/android_main.c`, `FuelLauncherActivity.java`):**
+  - Eliminated allocating the 20+ MiB CPU shadow `framebuffer_rgba8` and skipping per-frame CPU pixel fills whenever a hardware `VkSwapchainKHR` is active (`fuel_android_on_window_created` / `fuel_android_tick_frame`).
+  - Added `/proc/meminfo` RAM detection (`fuel_android_query_system_ram_mb`), RAM-aware resolution scaling (`fuel_android_pick_auto_res_scale_for_ram`: `0.50×` on `<=4 GB` `>=1080p` low-RAM devices), adaptive texture cache budget (`fuel_android_recommended_tex_cache_bytes`: `4 MiB` / `8 MiB` / `24 MiB`), and a **Low-End Preset** quick action (`0.50×`, `60 Hz`, `VSync On`) in `FuelLauncherActivity.java`.
+  - Replaced busy-spin `android_main` loop with `nanosleep` target-Hz frame pacing, and eliminated idle `/proc` + `clock_gettime` syscalls when telemetry HUD switches are off (plus lowered active `/proc` cadence to `2 Hz`).
+- **Completed Phase 7 — Step 7B (`include/fuel_audio_profile.h`, `src/platform/audio_profile.c`, `tests/test_audio_profile.c`):**
+  - Implemented read-only `.sdx` soundbank TOC & bounded sample reader (`fuel_sdx_open_bank`, `fuel_sdx_read_entry_bounded`), `RIFF/WAVE` `.wav` inspector (`fuel_wav_inspect_header`), `BIKi` `.bik` metadata reader (`fuel_bink_open_real`), header-free `dlopen("libaaudio.so")` streamer probe (`fuel_aaudio_probe` with `POWER_SAVING` vs `LOW_LATENCY`), and offline `fuel_profile.cfg` persistence (`fuel_profile_load`, `fuel_profile_save`).
+  - Wired `src/platform/audio_profile.c` and `test_fuel_audio_profile` into `CMakeLists.txt` and `.github/workflows/build.yml`.
+- **Updated:**
+  - `docs/plan.md` (marked Phase 7 Step 7B Completed, Step 7C Next), `docs/SETUP.md`, `README.md`, and `docs/explanation.md` (Entry #030).
+
+### 3. Verification Results
+- Previous CI run `48599986280` (`cc54d9c`) confirmed **all 3 jobs (`build-linux-x86_64`, `cross-compile-arm64`, `android-ndk-arm64`) completed success**.
+- Built & executed `python3 -m py_compile _tools/*.py` + all 10 native ARM64 (`Adreno (TM) 650`) C11 test suites (`-std=c11 -Wall -Wextra -Werror -pedantic -O3 -DNDEBUG`) — **10 / 10 passed**:
+  - `test_core`, `test_menu . --require-assets`, `test_gameplay .`, `test_ext .`, `test_android_bridge .`, `test_vulkan_swapchain`, `test_spirv_tex .`, `test_vk_mesh_menu .`, `test_recomp_lift .`, and `test_audio_profile .`.
+  - Live hardware output (`test_audio_profile .`): `Live Android AAudio Verified: sample_rate=44100 ch=2 low_latency=yes`, plus real `MUSIC/DIALOG/04.sdx` (`22050 Hz`), `MUSIC/freeride.wav` (`32000 Hz` 16-bit stereo PCM), and `VIDEOS/YellowStone.bik` (`1280×720`) verified read-only.
+- **Current Status:** Phase 7 Steps 7A & 7B Complete; pushing to verify GitHub Actions CI green.
+
+### 4. Next Step (According to `docs/plan.md`)
+- Proceed to **Phase 7 — Step 7C (`Asynchronous StreamingPool World Paging & 60 Hz Physics Lock`)** and then **Phase 8 (`android-apk.yml` CI APK packaging & multi-device validation)**.

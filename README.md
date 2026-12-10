@@ -14,8 +14,8 @@ Clean-room, **strictly read-only** asset analysis tools, reverse-engineered form
 | **Phase 4 (4A–4D)** | Completed | C11 core library, D3D9→Vulkan/GLES/Headless context, BC1 decoder, `StreamingPool`, `VehiclesParam`/`clone`, `Adreno 650` Vulkan probe, overrides |
 | **Phase 5 (5A–5C)** | Completed | Android Gradle/NDK `arm64-v8a` app shell, launcher settings (`FuelLauncherActivity`), SAF locator, auto-hiding touch overlay & BT/USB gamepad support, FPS/RAM/CPU HUD |
 | **Phase 6 (6A–6C)** | Completed | Adreno-hardened `VkSwapchainKHR`, bounded `BC1->RGBA8` cache + Vulkan staging uploader, SPIR-V 1.0 pipeline, `0x329ecce8`/`0x52f79f96`/`LMENU.DPC` GPU upload verified live on `Adreno 650` |
-| **Phase 7 — Step 7A** | Completed | Read-only `FUEL.exe` PE32 section/IAT boundary extractor (`_tools/pe_recomp_lift.py`) & `recomp_dispatch` Win32/D3D9/input/physics execution bridge (`test_fuel_recomp_lift`) |
-| **Phase 7 (7B–7C) & Phase 8** | Next | `AAudio`/Oboe streaming, background `StreamingPool` worker, signed CI `.apk` packaging & multi-device validation |
+| **Phase 7 — Steps 7A–7B** | Completed | Read-only `FUEL.exe` PE32 lifter (`_tools/pe_recomp_lift.py`) + IAT bridge (`test_fuel_recomp_lift`), live `libaaudio.so` + `.sdx`/`.wav`/`.bik` + offline profile (`test_fuel_audio_profile`), and low-RAM/low-CPU optimizations |
+| **Phase 7 — Step 7C & Phase 8** | Next | Asynchronous `StreamingPool` world paging, signed CI `.apk` packaging & multi-device validation |
 
 Full engineering plans and running chronological logs live in [`docs/plan.md`](docs/plan.md) and [`docs/explanation.md`](docs/explanation.md). Step-by-step installation, launcher settings & Android file setup live in [`docs/SETUP.md`](docs/SETUP.md).
 

@@ -84,14 +84,20 @@ void fuel_telemetry_sample(
     if (!tm) {
         return;
     }
+    if (!cfg || (!cfg->show_fps && !cfg->show_ram && !cfg->show_cpu)) {
+        /* Zero syscalls/file-opens when all telemetry overlays are turned off. */
+        tm->hud_text[0] = '\0';
+        return;
+    }
+
     if (frame_dt > 0.0 && frame_dt < 1.0) {
         tm->elapsed_accum += frame_dt;
         tm->frame_accum++;
         tm->frame_time_ms = frame_dt * 1000.0;
     }
 
-    /* Update smoothed FPS/RAM/CPU every ~0.25s or on first sample */
-    if (tm->elapsed_accum >= 0.25 || tm->fps <= 0.01) {
+    /* Update smoothed FPS/RAM/CPU at 2 Hz (every 0.50s) to minimize /proc overhead on low-end CPUs */
+    if (tm->elapsed_accum >= 0.50 || tm->fps <= 0.01) {
         if (tm->elapsed_accum > 0.001 && tm->frame_accum > 0u) {
             tm->fps = (double)tm->frame_accum / tm->elapsed_accum;
         } else if (frame_dt > 0.0) {
@@ -117,11 +123,6 @@ void fuel_telemetry_sample(
         tm->prev_wall_ns = now_wall;
         tm->prev_cpu_ns = now_cpu;
         read_proc_memory(&tm->process_rss_kb, &tm->sys_ram_used_mb, &tm->sys_ram_total_mb);
-    }
-
-    tm->hud_text[0] = '\0';
-    if (!cfg || (!cfg->show_fps && !cfg->show_ram && !cfg->show_cpu)) {
-        return;
     }
 
     size_t pos = 0u;

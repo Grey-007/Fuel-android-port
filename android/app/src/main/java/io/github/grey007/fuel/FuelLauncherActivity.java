@@ -201,6 +201,12 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
         actionRow.setOrientation(LinearLayout.HORIZONTAL);
         actionRow.setPadding(0, dp(18), 0, dp(8));
 
+        Button lowEndBtn = makeButton("Low-End Preset", "#1F2937", "#79C0FF");
+        LinearLayout.LayoutParams lpMid = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lpMid.rightMargin = dp(8);
+        lowEndBtn.setLayoutParams(lpMid);
+        lowEndBtn.setOnClickListener(v -> applyLowEndPreset());
+
         Button resetBtn = makeButton("Reset Defaults", "#30363D", "#E6EDF3");
         LinearLayout.LayoutParams lpLeft = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         lpLeft.rightMargin = dp(8);
@@ -208,13 +214,14 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
         resetBtn.setOnClickListener(v -> resetDefaults());
 
         Button launchBtn = makeButton("Launch FUEL", "#238636", "#FFFFFF");
-        LinearLayout.LayoutParams lpRight = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f);
+        LinearLayout.LayoutParams lpRight = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f);
         launchBtn.setLayoutParams(lpRight);
         launchBtn.setOnClickListener(v -> {
             saveConfigFromUi();
             startActivity(new Intent(this, FuelNativeActivity.class));
         });
 
+        actionRow.addView(lowEndBtn);
         actionRow.addView(resetBtn);
         actionRow.addView(launchBtn);
         root.addView(actionRow);
@@ -314,6 +321,15 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    private void applyLowEndPreset() {
+        backendSpinner.setSelection(0);     // auto
+        resScaleSpinner.setSelection(1);    // 0.50x low-RAM / battery saver
+        targetHzSpinner.setSelection(1);    // 60 Hz
+        physicsHzSpinner.setSelection(0);   // 60 Hz fixed sim
+        vsyncSwitch.setChecked(true);
+        saveConfigFromUi();
     }
 
     private void resetDefaults() {

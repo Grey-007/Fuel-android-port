@@ -19,6 +19,8 @@ bool fuel_android_init(
     rt->target_hz = 60u;
     rt->controller_connected = false;
     rt->show_touch_overlay = true;
+    rt->system_ram_mb = fuel_android_query_system_ram_mb();
+    rt->low_memory_mode = (rt->system_ram_mb > 0ULL && rt->system_ram_mb <= 4096ULL);
     fuel_telemetry_init(&rt->telemetry);
 
     (void)fuel_dinput8_create(&rt->dinput);
@@ -51,24 +53,37 @@ void fuel_android_on_window_created(
         return;
     }
     fuel_gfx_destroy_context(&rt->gfx);
-    if (!fuel_gfx_create_context(width, height, preferred_backend, &rt->gfx)) {
-        (void)fuel_gfx_create_context(width, height, FUEL_GFX_BACKEND_HEADLESS, &rt->gfx);
+    fuel_vk_renderer_destroy(&rt->vk_renderer);
+
+    uint32_t hz = rt->target_hz > 0u ? rt->target_hz : 60u;
+    bool using_vk_swapchain = false;
+    if (preferred_backend != FUEL_GFX_BACKEND_HEADLESS) {
+        using_vk_swapchain = fuel_vk_renderer_init(&rt->vk_renderer, rt->native_window, width, height, hz)
+            && rt->vk_renderer.stats.has_swapchain;
     }
-    rt->has_window = rt->gfx.framebuffer_rgba8 != NULL;
-    rt->surface_w = rt->gfx.screen_w;
-    rt->surface_h = rt->gfx.screen_h;
+
+    if (using_vk_swapchain) {
+        /* Skip allocating 20+ MiB CPU shadow RGBA8 buffer when Vulkan presents directly to GPU swapchain */
+        rt->gfx.screen_w = width;
+        rt->gfx.screen_h = height;
+        rt->gfx.ui_viewport = fuel_compute_ui_viewport(width, height);
+        rt->gfx.caps.backend = FUEL_GFX_BACKEND_VULKAN;
+        memcpy(rt->gfx.caps.backend_name, "vulkan", 7u);
+        rt->has_window = true;
+    } else {
+        if (!fuel_gfx_create_context(width, height, preferred_backend, &rt->gfx)) {
+            (void)fuel_gfx_create_context(width, height, FUEL_GFX_BACKEND_HEADLESS, &rt->gfx);
+        }
+        rt->has_window = rt->gfx.framebuffer_rgba8 != NULL;
+    }
+    rt->surface_w = width;
+    rt->surface_h = height;
     if (rt->auto_res_scale) {
-        rt->res_scale = fuel_android_pick_auto_res_scale(rt->surface_w, rt->surface_h);
+        rt->res_scale = fuel_android_pick_auto_res_scale_for_ram(rt->surface_w, rt->surface_h, rt->system_ram_mb);
         rt->sim_clock.resolution_scale = rt->res_scale;
     }
     rt->ui_viewport = fuel_compute_ui_viewport(rt->surface_w, rt->surface_h);
     fuel_android_compute_touch_zones(&rt->ui_viewport, &rt->touch_zones);
-
-    fuel_vk_renderer_destroy(&rt->vk_renderer);
-    if (preferred_backend != FUEL_GFX_BACKEND_HEADLESS) {
-        uint32_t hz = rt->target_hz > 0u ? rt->target_hz : 60u;
-        (void)fuel_vk_renderer_init(&rt->vk_renderer, rt->native_window, width, height, hz);
-    }
 }
 
 void fuel_android_on_window_resized(
@@ -84,6 +99,20 @@ void fuel_android_on_window_resized(
     }
     rt->surface_w = width;
     rt->surface_h = height;
+    rt->ui_viewport = fuel_compute_ui_viewport(rt->surface_w, rt->surface_h);
+    fuel_android_compute_touch_zones(&rt->ui_viewport, &rt->touch_zones);
+
+    if (rt->vk_renderer.stats.has_surface) {
+        (void)fuel_vk_renderer_resize(&rt->vk_renderer, rt->native_window, width, height);
+    }
+    if (rt->vk_renderer.stats.has_swapchain && !rt->gfx.framebuffer_rgba8) {
+        rt->gfx.screen_w = width;
+        rt->gfx.screen_h = height;
+        rt->gfx.ui_viewport = rt->ui_viewport;
+        rt->has_window = true;
+        return;
+    }
+
     FuelGfxBackendKind backend = rt->gfx.caps.backend;
     if (backend == FUEL_GFX_BACKEND_AUTO && !rt->has_window) {
         backend = FUEL_GFX_BACKEND_HEADLESS;
@@ -93,12 +122,6 @@ void fuel_android_on_window_resized(
         (void)fuel_gfx_create_context(width, height, FUEL_GFX_BACKEND_HEADLESS, &rt->gfx);
     }
     rt->has_window = rt->gfx.framebuffer_rgba8 != NULL;
-    rt->ui_viewport = fuel_compute_ui_viewport(rt->surface_w, rt->surface_h);
-    fuel_android_compute_touch_zones(&rt->ui_viewport, &rt->touch_zones);
-
-    if (rt->vk_renderer.stats.has_surface) {
-        (void)fuel_vk_renderer_resize(&rt->vk_renderer, rt->native_window, width, height);
-    }
 }
 
 void fuel_android_on_window_destroyed(FuelAndroidRuntime *rt) {
@@ -168,7 +191,7 @@ void fuel_android_apply_config(
     rt->config = *cfg;
     rt->auto_res_scale = (cfg->res_scale <= 0.0f);
     if (rt->auto_res_scale && rt->surface_w > 0u && rt->surface_h > 0u) {
-        rt->res_scale = fuel_android_pick_auto_res_scale(rt->surface_w, rt->surface_h);
+        rt->res_scale = fuel_android_pick_auto_res_scale_for_ram(rt->surface_w, rt->surface_h, rt->system_ram_mb);
     } else if (cfg->res_scale >= 0.25f && cfg->res_scale <= 1.0f) {
         rt->res_scale = cfg->res_scale;
     }
@@ -211,11 +234,14 @@ size_t fuel_android_tick_frame(
 
     fuel_telemetry_sample(&rt->telemetry, frame_dt, &rt->config);
     (void)fuel_sim_step_vehicle(&rt->sim_clock, frame_dt, &merged, &rt->vehicle_sim);
-    size_t drawn = fuel_scene_render_3d_preview(&rt->gfx, &rt->vehicle_sim, rt->res_scale, NULL);
-    if (show_overlay) {
-        fuel_android_draw_touch_overlay(&rt->gfx, &rt->touch_zones, &merged);
+    size_t drawn = 0u;
+    if (rt->gfx.framebuffer_rgba8) {
+        drawn = fuel_scene_render_3d_preview(&rt->gfx, &rt->vehicle_sim, rt->res_scale, NULL);
+        if (show_overlay) {
+            fuel_android_draw_touch_overlay(&rt->gfx, &rt->touch_zones, &merged);
+        }
+        fuel_telemetry_draw_overlay(&rt->gfx, &rt->telemetry, &rt->config);
     }
-    fuel_telemetry_draw_overlay(&rt->gfx, &rt->telemetry, &rt->config);
     if (rt->vk_renderer.stats.has_swapchain) {
         float speed_norm = (float)(rt->vehicle_sim.speed_mps / 40.0);
         if (speed_norm > 1.0f) speed_norm = 1.0f;
@@ -228,6 +254,7 @@ size_t fuel_android_tick_frame(
             && rt->vk_renderer.stats.last_result == -1000001004) { /* VK_ERROR_OUT_OF_DATE_KHR */
             (void)fuel_vk_renderer_resize(&rt->vk_renderer, rt->native_window, rt->surface_w, rt->surface_h);
         }
+        drawn++;
     }
     return drawn;
 }

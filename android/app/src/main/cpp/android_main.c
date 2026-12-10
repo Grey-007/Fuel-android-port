@@ -1,3 +1,6 @@
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include "fuel_android.h"
 
 #include <android/input.h>
@@ -11,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "FuelAndroid", __VA_ARGS__)
 
@@ -268,5 +272,17 @@ void android_main(struct android_app *app) {
         (void)fuel_android_tick_frame(&host.runtime, dt, host.touches, host.touch_count);
         memcpy(g_telemetry_snapshot, host.runtime.telemetry.hud_text, sizeof(g_telemetry_snapshot));
         g_telemetry_snapshot[sizeof(g_telemetry_snapshot) - 1u] = '\0';
+
+        /* Lightweight CPU frame pacing avoids busy-spinning on low-end / battery-limited devices */
+        uint32_t cap_hz = host.runtime.target_hz >= 30u ? host.runtime.target_hz : 60u;
+        uint64_t budget_ms = 1000u / cap_hz;
+        uint64_t frame_ms = fuel_monotonic_ms() - now_ms;
+        if (budget_ms > frame_ms + 1u) {
+            uint64_t sleep_ms = budget_ms - frame_ms - 1u;
+            struct timespec ts;
+            ts.tv_sec = (time_t)(sleep_ms / 1000u);
+            ts.tv_nsec = (long)((sleep_ms % 1000u) * 1000000ULL);
+            nanosleep(&ts, NULL);
+        }
     }
 }

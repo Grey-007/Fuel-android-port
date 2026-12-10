@@ -411,10 +411,46 @@ bool fuel_android_save_config(
     return true;
 }
 
+uint64_t fuel_android_query_system_ram_mb(void) {
+    FILE *fp = fopen("/proc/meminfo", "rb");
+    if (!fp) {
+        return 0ULL;
+    }
+    uint64_t total_mb = 0ULL;
+    char line[256];
+    while (fgets(line, (int)sizeof(line), fp) != NULL) {
+        unsigned long long kb = 0ULL;
+        if (strncmp(line, "MemTotal:", 9) == 0 && sscanf(line + 9, "%llu", &kb) == 1) {
+            total_mb = (uint64_t)(kb / 1024ULL);
+            break;
+        }
+    }
+    fclose(fp);
+    return total_mb;
+}
+
+size_t fuel_android_recommended_tex_cache_bytes(uint64_t system_ram_mb) {
+    if (system_ram_mb > 0ULL && system_ram_mb <= 3072ULL) {
+        return 4u * 1024u * 1024u;  /* Ultra-low-RAM devices (<=3 GB): 4 MiB cache */
+    }
+    if (system_ram_mb > 0ULL && system_ram_mb <= 4096ULL) {
+        return 8u * 1024u * 1024u;  /* Low-RAM devices (3-4 GB): 8 MiB cache */
+    }
+    return 24u * 1024u * 1024u;     /* Mid/High-RAM (6-8+ GB): 24 MiB cache */
+}
+
 float fuel_android_pick_auto_res_scale(uint32_t width, uint32_t height) {
     uint32_t short_edge = width < height ? width : height;
     /* Preserve native crispness on <=1080p phones; scale 0.75x on >=1440p high-DPI tablets. */
     return short_edge >= 1440u ? 0.75f : 1.0f;
+}
+
+float fuel_android_pick_auto_res_scale_for_ram(uint32_t width, uint32_t height, uint64_t system_ram_mb) {
+    uint32_t short_edge = width < height ? width : height;
+    if (system_ram_mb > 0ULL && system_ram_mb <= 4096ULL) {
+        return short_edge >= 1080u ? 0.50f : 0.75f;
+    }
+    return fuel_android_pick_auto_res_scale(width, height);
 }
 
 bool fuel_android_discover_asset_root(

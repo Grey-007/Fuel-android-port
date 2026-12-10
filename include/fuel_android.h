@@ -97,6 +97,8 @@ typedef struct FuelAndroidRuntime {
     FuelVulkanDeviceInfo vk_info;
     FuelAndroidConfig config;
     FuelTelemetryState telemetry;
+    uint64_t system_ram_mb;
+    bool low_memory_mode;
 } FuelAndroidRuntime;
 
 bool fuel_android_init(
@@ -228,6 +230,9 @@ void fuel_android_apply_config(
 );
 
 float fuel_android_pick_auto_res_scale(uint32_t width, uint32_t height);
+float fuel_android_pick_auto_res_scale_for_ram(uint32_t width, uint32_t height, uint64_t system_ram_mb);
+uint64_t fuel_android_query_system_ram_mb(void);
+size_t fuel_android_recommended_tex_cache_bytes(uint64_t system_ram_mb);
 
 /* Live FPS / RAM / CPU telemetry HUD */
 void fuel_telemetry_init(FuelTelemetryState *tm);

@@ -160,7 +160,8 @@ ctest --test-dir build --output-on-failure
     - **Fixed Physics Tick Rate (`fixed_physics_hz=60|120`)** & **Audio (`audio=1|0`)**.
     - **Touch Overlay Mode (`overlay_mode=auto|show|hide`)** & **Controller Deadzone (`deadzone=0.05..0.35`, default `0.15`)**.
     - **Telemetry HUD Overlay Toggles:** Independent switches for **Show FPS Meter (`show_fps=1|0`)**, **Show RAM Usage (`show_ram=1|0`)** (process RSS + system RAM from `/proc/self/status` & `/proc/meminfo`), and **Show CPU Usage (`show_cpu=1|0`)** (`CLOCK_PROCESS_CPUTIME_ID` vs wall delta), rendered live in a top-left HUD pill during gameplay.
-  - By default (`res_scale=0.00` auto), native `1.0×` is selected on `<=1080p` phones and `0.75×` (`2160×1350`) on `>=1440p` high-DPI tablets like the **Xiaomi Pad 6 (`2880×1800`, 16:10)**.
+  - By default (`res_scale=0.00` auto), the runtime adapts dynamically to RAM & screen DPI: `0.50×` on `<= 4 GB` low-RAM `>=1080p` devices (`4–8 MiB` texture cache cap), `0.75×` (`2160×1350`, `24 MiB` texture cache) on `>=1440p` tablets like the **Xiaomi Pad 6 (`2880×1800`, 16:10)**, and `1.00×` native on `<=1080p` mid/high-RAM phones. Tap **Low-End Preset** in the launcher to force `0.50×`, `60 Hz`, and `VSync On` to minimize CPU/GPU load, battery draw, and thermal throttling.
+  - When live Vulkan swapchain rendering is active on device, no duplicate full-screen CPU shadow framebuffer is allocated or filled per frame, and telemetry `/proc` sampling is completely skipped unless **FPS / RAM / CPU** HUD toggles are enabled.
 
 ---
 

@@ -174,16 +174,17 @@
 ---
 
 ## Phase 7: Static Recompilation (`FUEL.exe` -> ARM64), Audio/Video & World Loop
-**Status:** 🔄 **In Progress — Step 7A Complete, Step 7B Next**
+**Status:** 🔄 **In Progress — Steps 7A & 7B Complete, Step 7C Next**
 
 ### Objectives
 1. **Step 7A — Ghidra / PE32 Function Boundary Export & Static Recompilation Lifting (Completed):**
    - Added read-only PE32 analyzer `_tools/pe_recomp_lift.py` inspecting `FUEL.exe` (`ImageBase 0x00400000`, `EntryVA 0x008b476a`, `5` sections `.text`..`.reloc`, `~84,857` `0xE8` direct calls, `1,354` `0xFF15` IAT indirect calls) and exact `.rdata` IAT slot VAs.
    - Added `include/fuel_recomp.h` and upgraded `src/shim/recomp_dispatch.c` with `fuel_pe_inspect_exe`, `fuel_recomp_find_iat_by_va`, `fuel_recomp_dispatch_iat` (mapping verified IAT VAs `0x008e9050`..`0x008e94dc` for `DINPUT8`, `DSOUND`, `WINMM`, `XINPUT1_3`, `binkw32`, `d3d9`, `xlive`), and `fuel_recomp_step_lifted_loop`, verified by `tests/test_recomp_lift.c`.
    - Organized all engineering Markdown files cleanly under `docs/` and added Android Launcher UI (`FuelLauncherActivity.java`) with standard port settings + togglable **FPS**, **RAM**, and **CPU %** telemetry HUD (`src/platform/telemetry.c`).
-2. **Step 7B — Production Audio, Video & Offline Profile Backends (Next):**
-   - Replace `DSOUND.dll` stubs with Android `AAudio`/`Oboe` low-latency `.sdx`/PCM streaming; implement `binkw32` `.bik` frame playback or synchronized cutscene skip fallback; persist `Profiles/xLiveLess` save/profile state inside Android app storage.
-3. **Step 7C — Asynchronous `StreamingPool` World Paging & `60 Hz` Physics Lock:**
+2. **Step 7B — Production Audio, Video, Low-RAM Optimizations & Offline Profile Backends (Completed):**
+   - Added `include/fuel_audio_profile.h` & `src/platform/audio_profile.c` (`fuel_sdx_open_bank`, `fuel_sdx_read_entry_bounded`, `fuel_wav_inspect_header`, `fuel_bink_open_real`, live header-free `dlopen("libaaudio.so")` `fuel_aaudio_probe` verified at `44100 Hz` `low_latency=yes`, and persistent offline `fuel_profile.cfg` save/load), verified by `tests/test_audio_profile.c`.
+   - Optimized memory, CPU & battery footprint for low-end / low-RAM Android devices: skipped allocating the redundant 20+ MiB CPU shadow framebuffer when live Vulkan swapchain presents directly, eliminated idle `/proc` & `clock_gettime` syscalls when telemetry HUD is off (and lowered active `/proc` cadence to `2 Hz`), added `nanosleep` frame-rate pacing in `android_main.c`, added RAM-aware resolution/cache tiering (`fuel_android_query_system_ram_mb`, `fuel_android_pick_auto_res_scale_for_ram`, `fuel_android_recommended_tex_cache_bytes`), and added a `"Low-End Preset"` button (`0.50x` + `60 Hz`) in `FuelLauncherActivity.java`.
+3. **Step 7C — Asynchronous `StreamingPool` World Paging & `60 Hz` Physics Lock (Next):**
    - Run bounded background UFS 3.1 I/O worker (`<= 64 MiB` cache budget) while keeping vehicle suspension/grip physics locked to deterministic `60 Hz` fixed ticks across any display refresh rate.
 
 ### Exit Criteria
