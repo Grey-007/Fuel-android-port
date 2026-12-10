@@ -130,7 +130,7 @@
 ---
 
 ## Phase 5: Android NDK Toolchain, JNI Bridge & `NativeActivity` App Shell
-**Status:** 🔄 **In Progress — Step 5A Complete, Step 5B Next**
+**Status:** 🔄 **In Progress — Steps 5A & 5B Complete, Step 5C Next**
 
 ### Entry Criteria
 - Phase 4 baseline & extensibility modules (`fuel_core` C11 static library, Vulkan/GLES/headless capability probe, `.DPC`/`StreamingPool`, `VehiclesParam.tsc`/`clone.tsc`, and tests) passing natively and under `-O3 -DNDEBUG` asset-free CI simulation. *(Satisfied.)*
@@ -140,10 +140,10 @@
    - Added Gradle + Android NDK CMake project (`android/settings.gradle.kts`, `android/build.gradle.kts`, `android/app/build.gradle.kts`, `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/cpp/CMakeLists.txt`, `android/app/src/main/cpp/android_main.c`) compiling `fuel_core` into `libfuel_android.so` targeting `arm64-v8a` with zero bundled copyrighted assets.
    - Implemented clean C11 platform bridge (`include/fuel_android.h`, `src/platform/android_bridge.c`, `tests/test_android_bridge.c`) handling `APP_CMD_INIT_WINDOW` / `WINDOW_RESIZED` / `TERM_WINDOW` / `RESUME` / `PAUSE`, dynamic viewport updates (`FuelUiViewport`), and multi-touch control zone mapping.
    - Added `android-ndk-arm64` job to `.github/workflows/build.yml` verifying `libfuel_android.so` links cleanly against NDK API 24+.
-2. **Step 5B — Scoped Storage (`SAF`) & External PC Asset Locator (Next):**
-   - Implement Android Storage Access Framework (`ACTION_OPEN_DOCUMENT_TREE`) + Java/Kotlin helper or external app-files folder selector so users point the app to their legal PC `FUEL` data copy (`DATAS/`, `WORLD/`, `Param/`, `GameTsc/`, `shaders/`) without duplicating 3.82 GiB of archives internally.
-   - Map `SAF` URIs / `/proc/self/fd` or POSIX directory roots cleanly into `fuel_resolve_asset_path` with zero `..` traversal.
-3. **Step 5C — Touch Overlay & Android `GameController` Input Bridge:**
+2. **Step 5B — Scoped Storage (`SAF`) & External PC Asset Locator (Completed):**
+   - Added pure-C11 SAF URI / POSIX path resolver & candidate discovery (`src/platform/asset_locator.c`: `fuel_uri_to_posix_path`, `fuel_android_save_asset_root`, `fuel_android_load_saved_asset_root`, `fuel_android_discover_asset_root`, `fuel_android_remount_assets`) decoding `file://` and `content://com.android.externalstorage.documents/tree/...` URIs cleanly while rejecting `%2e%2e`/`..` traversal and NUL injection.
+   - Added Java `NativeActivity` subclass `android/app/src/main/java/io/github/grey007/fuel/FuelNativeActivity.java` (with `ACTION_OPEN_DOCUMENT_TREE` picker, persistable URI grants, `openSafAssetFd` fallback, and JNI callback `nativeOnAssetRootSelected`) wired into `AndroidManifest.xml`, `android_main.c`, `CMakeLists.txt`, and `.github/workflows/build.yml` (`javac` check against Android SDK).
+3. **Step 5C — Touch Overlay & Android `GameController` Input Bridge (Next):**
    - Route Android `AMotionEvent` multi-touch steering/throttle/brake/handbrake zones (dynamically anchored via `FuelUiViewport`) and Android hardware gamepad axes/triggers (`AInputEvent` `AINPUT_SOURCE_GAMEPAD`/`JOYSTICK`) into `FuelDInput8State` & `FuelXInputState`.
 
 ### Exit Criteria

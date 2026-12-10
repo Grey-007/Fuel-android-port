@@ -2,22 +2,6 @@
 
 #include <string.h>
 
-static void safe_copy_path(char *dst, size_t cap, const char *src) {
-    if (!dst || cap == 0u) {
-        return;
-    }
-    if (!src) {
-        dst[0] = '\0';
-        return;
-    }
-    size_t len = strlen(src);
-    if (len >= cap) {
-        len = cap - 1u;
-    }
-    memcpy(dst, src, len);
-    dst[len] = '\0';
-}
-
 bool fuel_android_init(
     FuelAndroidRuntime *rt,
     const char *external_asset_root,
@@ -29,24 +13,12 @@ bool fuel_android_init(
     memset(rt, 0, sizeof(*rt));
     rt->lifecycle = FUEL_ANDROID_STATE_CREATED;
     rt->res_scale = (res_scale >= 0.25f && res_scale <= 1.0f) ? res_scale : 0.75f;
-    safe_copy_path(rt->asset_root, sizeof(rt->asset_root), external_asset_root);
-
-    if (rt->asset_root[0] != '\0') {
-        rt->assets_mounted = fuel_entrypoint_init(rt->asset_root);
-    }
 
     fuel_sim_clock_init(&rt->sim_clock, 60.0, rt->res_scale);
     fuel_vehicle_sim_init(&rt->vehicle_sim, NULL);
 
-    if (rt->assets_mounted) {
-        char vp_path[1024];
-        FuelVehicleCatalog cat;
-        if (fuel_resolve_asset_path(rt->asset_root, "Param\\VehiclesParam.tsc", vp_path, sizeof(vp_path))
-            && fuel_vehicle_load_catalog(vp_path, &cat)) {
-            const FuelVehicleSlot *slot = fuel_vehicle_find_by_mesh(&cat, "MESH_ID_MUSCLE_ROAD_6");
-            fuel_vehicle_sim_init(&rt->vehicle_sim, slot ? slot : &cat.items[0]);
-            fuel_vehicle_free_catalog(&cat);
-        }
+    if (external_asset_root && external_asset_root[0] != '\0') {
+        (void)fuel_android_remount_assets(rt, external_asset_root);
     }
 
     (void)fuel_vulkan_probe_device(&rt->vk_info);

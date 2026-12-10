@@ -4,6 +4,7 @@
 #include <android/log.h>
 #include <android/native_window.h>
 #include <android_native_app_glue.h>
+#include <jni.h>
 
 #include <string.h>
 
@@ -14,6 +15,26 @@ typedef struct AndroidHostState {
     FuelAndroidTouchPoint touches[8];
     size_t touch_count;
 } AndroidHostState;
+
+static AndroidHostState *g_active_host = NULL;
+
+JNIEXPORT void JNICALL
+Java_io_github_grey007_fuel_FuelNativeActivity_nativeOnAssetRootSelected(
+    JNIEnv *env,
+    jobject thiz,
+    jstring path_or_uri
+) {
+    (void)thiz;
+    if (!env || !path_or_uri || !g_active_host) {
+        return;
+    }
+    const char *utf = (*env)->GetStringUTFChars(env, path_or_uri, NULL);
+    if (utf) {
+        bool ok = fuel_android_remount_assets(&g_active_host->runtime, utf);
+        LOGI("Asset root selected '%s' -> mounted=%s", utf, ok ? "yes" : "no");
+        (*env)->ReleaseStringUTFChars(env, path_or_uri, utf);
+    }
+}
 
 static int32_t handle_input(struct android_app *app, AInputEvent *event) {
     AndroidHostState *host = (AndroidHostState *)app->userData;
@@ -50,11 +71,12 @@ static void handle_cmd(struct android_app *app, int32_t cmd) {
             int32_t h = ANativeWindow_getHeight(app->window);
             if (w > 0 && h > 0) {
                 fuel_android_on_window_created(&host->runtime, (uint32_t)w, (uint32_t)h, FUEL_GFX_BACKEND_AUTO);
-                LOGI("Window initialized: %ux%u backend=%s gpu=%s",
+                LOGI("Window initialized: %ux%u backend=%s gpu=%s assets=%s",
                     host->runtime.surface_w,
                     host->runtime.surface_h,
                     host->runtime.gfx.caps.backend_name,
-                    host->runtime.vk_info.device_found ? host->runtime.vk_info.device_name : "software");
+                    host->runtime.vk_info.device_found ? host->runtime.vk_info.device_name : "software",
+                    host->runtime.assets_mounted ? host->runtime.asset_root : "none");
             }
         }
         break;
@@ -84,11 +106,23 @@ static void handle_cmd(struct android_app *app, int32_t cmd) {
 void android_main(struct android_app *app) {
     AndroidHostState host;
     memset(&host, 0, sizeof(host));
+    g_active_host = &host;
 
     const char *ext_path = (app->activity && app->activity->externalDataPath)
         ? app->activity->externalDataPath
         : "";
-    (void)fuel_android_init(&host.runtime, ext_path, 0.75f);
+    const char *candidates[4] = {
+        ext_path,
+        "/storage/emulated/0/FUEL",
+        "/sdcard/FUEL",
+        ""
+    };
+    char discovered[512];
+    const char *initial_root = ext_path;
+    if (fuel_android_discover_asset_root(ext_path, candidates, 4u, discovered, sizeof(discovered))) {
+        initial_root = discovered;
+    }
+    (void)fuel_android_init(&host.runtime, initial_root, 0.75f);
 
     app->userData = &host;
     app->onAppCmd = handle_cmd;
@@ -105,6 +139,7 @@ void android_main(struct android_app *app) {
                 source->process(app, source);
             }
             if (app->destroyRequested != 0) {
+                g_active_host = NULL;
                 fuel_android_shutdown(&host.runtime);
                 return;
             }

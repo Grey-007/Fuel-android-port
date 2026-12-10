@@ -768,3 +768,28 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Proceed to **Phase 5 — Step 5B (`Scoped Storage SAF & External PC Asset Locator`)** so the Android APK lets users pick/mount their legal PC `FUEL` directory cleanly without copying 3.82 GiB of assets internally.
+
+
+---
+
+## Entry #023 — `2026-12-10T15:58:26Z` | Phase 5 (Step 5B — Scoped Storage `SAF` & External PC Asset Locator)
+
+### 1. Requested
+- Execute **Phase 5 — Step 5B** strictly per `plan.md`: implement Android Scoped Storage (`SAF`) folder picker & C11 URI/POSIX external PC asset locator without copying copyrighted archives internally.
+
+### 2. Commands & Actions Executed
+- **Created:**
+  - `src/platform/asset_locator.c` — C11 Scoped Storage URI/path mapper (`fuel_uri_to_posix_path` decoding `file://` and `content://com.android.externalstorage.documents/tree/<vol>:<rel>` into normalized paths with `%2e%2e`/`..`/`%00` rejection), persistent `fuel_asset_root.txt` save/load, candidate discovery (`fuel_android_discover_asset_root`), and runtime asset remounting (`fuel_android_remount_assets`).
+  - `android/app/src/main/java/io/github/grey007/fuel/FuelNativeActivity.java` — pure Android SDK `NativeActivity` subclass implementing `ACTION_OPEN_DOCUMENT_TREE` folder selection (`requestAssetFolderPicker`), persistable URI grants, `openSafAssetFd` fallback, external storage probing, and `nativeOnAssetRootSelected` JNI notification.
+- **Updated:**
+  - `include/fuel_android.h` & `src/platform/android_bridge.c` (unified remounting cleanly with `fuel_android_remount_assets`).
+  - `android/app/src/main/AndroidManifest.xml` (`android:hasCode="true"`, `FuelNativeActivity`), `android/app/src/main/cpp/android_main.c` (`nativeOnAssetRootSelected` JNI export + startup candidate discovery), `CMakeLists.txt`, `tests/test_android_bridge.c` (`SAF` URI/traversal/roundtrip/remount tests), `.github/workflows/build.yml` (`javac` check of `FuelNativeActivity.java` against Android SDK `android.jar`), `plan.md`, and `explanation.md` (Entry #023).
+- **Verified locally (`clang 21.1.8` `-std=c11 -Wall -Wextra -Werror -pedantic -O3 -DNDEBUG`):**
+  - `./build/test_fuel_android_bridge build/empty_ci` & `./build/test_fuel_android_bridge .` both passed.
+
+### 3. Key Findings & Current Status
+- Zero warnings/errors under `-O3 -DNDEBUG -Wall -Wextra -Werror -pedantic`; SAF URI decoding rejects percent-encoded directory traversal (`%2e%2e`) and NUL injection cleanly while mapping both `primary:` and external SD volume trees.
+- **Current Status:** Phase 5 Steps 5A & 5B implemented; pushing to verify all GitHub Actions jobs (`x86_64`, `arm64`, `android-ndk-arm64` + `javac`).
+
+### 4. Next Step (According to `plan.md`)
+- Proceed to **Phase 5 — Step 5C (`Touch Overlay & Android GameController Input Bridge`)** once CI confirms green.

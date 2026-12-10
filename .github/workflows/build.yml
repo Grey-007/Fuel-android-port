@@ -105,3 +105,12 @@ jobs:
           fi
           cat ndk_build.log
           ls -lh build-android-arm64/libfuel_android.so
+
+      - name: Compile FuelNativeActivity.java against Android SDK platform jar
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          ANDROID_JAR="$(ls -1d ${SDK_DIR}/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -n 1)"
+          test -f "$ANDROID_JAR"
+          mkdir -p build-android-java
+          javac -source 11 -target 11 -cp "$ANDROID_JAR" -d build-android-java \
+            android/app/src/main/java/io/github/grey007/fuel/FuelNativeActivity.java

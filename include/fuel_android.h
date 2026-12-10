@@ -79,6 +79,37 @@ size_t fuel_android_tick_frame(
 
 void fuel_android_shutdown(FuelAndroidRuntime *rt);
 
+/* Step 5B: Portable Scoped Storage (SAF URI) & external asset locator */
+bool fuel_uri_to_posix_path(
+    const char *uri_or_path,
+    char *out_path,
+    size_t out_cap
+);
+
+bool fuel_android_save_asset_root(
+    const char *config_dir,
+    const char *asset_root_or_uri
+);
+
+bool fuel_android_load_saved_asset_root(
+    const char *config_dir,
+    char *out_path,
+    size_t out_cap
+);
+
+bool fuel_android_discover_asset_root(
+    const char *config_dir,
+    const char *const *candidates,
+    size_t candidate_count,
+    char *out_path,
+    size_t out_cap
+);
+
+bool fuel_android_remount_assets(
+    FuelAndroidRuntime *rt,
+    const char *uri_or_path
+);
+
 #ifdef __cplusplus
 }
 #endif

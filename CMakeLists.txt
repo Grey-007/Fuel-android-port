@@ -30,6 +30,7 @@ add_library(fuel_core STATIC
     src/gfx/scene_3d.c
     src/gfx/vulkan_probe.c
     src/platform/android_bridge.c
+    src/platform/asset_locator.c
     src/shim/recomp_dispatch.c
     src/shim/win32_entrypoint.c
     src/shim/win32_menu_stubs.c
