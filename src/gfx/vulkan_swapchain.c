@@ -304,6 +304,20 @@ static void load_dproc(const FuelVkRenderer *vk, const char *name, void *fn_out)
     memcpy(fn_out, &fn, sizeof(fn));
 }
 
+void fuel_vk_get_iproc(const FuelVkRenderer *vk, const char *name, void *fn_out) {
+    if (!vk || !name || !fn_out) {
+        return;
+    }
+    load_iproc(vk, name, fn_out);
+}
+
+void fuel_vk_get_dproc(const FuelVkRenderer *vk, const char *name, void *fn_out) {
+    if (!vk || !name || !fn_out) {
+        return;
+    }
+    load_dproc(vk, name, fn_out);
+}
+
 static void destroy_swapchain_objects(FuelVkRenderer *vk) {
     if (!vk || !vk->device) {
         return;
@@ -383,10 +397,33 @@ static bool create_swapchain_objects(
     uint32_t max_img = caps[1];
     uint32_t cur_w = caps[2];
     uint32_t cur_h = caps[3];
+    uint32_t min_w = caps[4];
+    uint32_t min_h = caps[5];
+    uint32_t max_w = caps[6];
+    uint32_t max_h = caps[7];
+    uint32_t sup_transforms = caps[9];
     uint32_t cur_transform = caps[10] ? caps[10] : 1u;
+    if (sup_transforms != 0u && (cur_transform & sup_transforms) == 0u) {
+        cur_transform = 1u;
+    }
 
     uint32_t ext_w = (cur_w != 0xFFFFFFFFu && cur_w > 0u) ? cur_w : width;
     uint32_t ext_h = (cur_h != 0xFFFFFFFFu && cur_h > 0u) ? cur_h : height;
+    if (min_w > 0u && ext_w < min_w) ext_w = min_w;
+    if (max_w > 0u && ext_w > max_w) ext_w = max_w;
+    if (min_h > 0u && ext_h < min_h) ext_h = min_h;
+    if (max_h > 0u && ext_h > max_h) ext_h = max_h;
+
+    uint32_t sup_alpha = caps[11];
+    uint32_t chosen_alpha = 1u; /* OPAQUE fallback */
+    static const uint32_t kAlphaOrder[4] = {1u, 8u, 2u, 4u}; /* OPAQUE, INHERIT, PRE_MUL, POST_MUL */
+    for (size_t i = 0u; i < 4u; ++i) {
+        if ((sup_alpha & kAlphaOrder[i]) != 0u) {
+            chosen_alpha = kAlphaOrder[i];
+            break;
+        }
+    }
+
     uint32_t desired_imgs = min_img + 1u;
     if (max_img > 0u && desired_imgs > max_img) {
         desired_imgs = max_img;
@@ -444,7 +481,7 @@ static bool create_swapchain_objects(
     sci.imageArrayLayers = 1u;
     sci.imageUsage = 0x10u; /* VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT */
     sci.preTransform = cur_transform;
-    sci.compositeAlpha = 1u; /* VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR */
+    sci.compositeAlpha = chosen_alpha;
     sci.presentMode = present_mode;
     sci.clipped = 1u;
 

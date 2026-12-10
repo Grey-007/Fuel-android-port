@@ -13,8 +13,8 @@ Clean-room, **strictly read-only** asset analysis tools, reverse-engineered form
 | **Phases 1–3** | Completed | Read-only audit, `FUEL.exe` PE32/DX9 survey, `_tools/` Python unpackers, Asobo 30-bit LZSS |
 | **Phase 4 (4A–4D)** | Completed | C11 core library, D3D9→Vulkan/GLES/Headless context, BC1 decoder, `StreamingPool`, `VehiclesParam`/`clone`, `Adreno 650` Vulkan probe, overrides |
 | **Phase 5 (5A–5C)** | Completed | Android Gradle/NDK `arm64-v8a` app shell (`FuelNativeActivity`), SAF URI/path asset locator, touch overlay & `GameController` input bridge |
-| **Phase 6 — Step 6A** | Completed | Header-free live `VkSurfaceKHR` / `VkSwapchainKHR` TBDR renderer (`VK_KHR_android_surface` + headless fallback) |
-| **Phase 6 (6B–6C)** | Pending | SPIR-V `.vhl`/`.phl` shader pipeline, `RGBA8`/ASTC texture upload cache, live GPU mesh/UI rendering |
+| **Phase 6 — Steps 6A–6B** | Completed | Adreno-hardened `VkSwapchainKHR`, bounded `BC1->RGBA8` cache + Vulkan staging uploader, SPIR-V 1.0 pipeline verified live on `Adreno 650` |
+| **Phase 6 — Step 6C** | Next | Live GPU `0x329ecce8` mesh, `0x52f79f96` rig & `LMENU.DPC` / `GameTsc/Interface/` menu rendering |
 | **Phases 7–8** | Pending | Ghidra `FUEL.exe` lifting, `AAudio`/`Oboe` audio, CI signed `.apk` packaging & multi-device validation |
 
 Full engineering plans and running chronological logs live in [`plan.md`](plan.md) and [`explanation.md`](explanation.md). Step-by-step installation & Android file setup live in [`SETUP.md`](SETUP.md).
@@ -89,6 +89,7 @@ ctest --test-dir build --output-on-failure
 ./build/test_fuel_ext . --require-assets
 ./build/test_fuel_android_bridge .
 ./build/test_fuel_vulkan_swapchain
+./build/test_fuel_spirv_tex .
 ```
 
 ### Python Read-Only Inspection Tools (`_tools/`)

@@ -81,6 +81,9 @@ bool fuel_vk_renderer_draw_frame(
 
 void fuel_vk_renderer_destroy(FuelVkRenderer *vk);
 
+void fuel_vk_get_iproc(const FuelVkRenderer *vk, const char *name, void *fn_out);
+void fuel_vk_get_dproc(const FuelVkRenderer *vk, const char *name, void *fn_out);
+
 #ifdef __cplusplus
 }
 #endif

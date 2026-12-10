@@ -143,13 +143,15 @@ size_t fuel_android_tick_frame(
     if (rt->vk_renderer.stats.has_swapchain) {
         float speed_norm = (float)(rt->vehicle_sim.speed_mps / 40.0);
         if (speed_norm > 1.0f) speed_norm = 1.0f;
-        (void)fuel_vk_renderer_draw_frame(
-            &rt->vk_renderer,
-            0.08f + 0.20f * speed_norm,
-            0.12f,
-            0.18f + 0.12f * (1.0f - speed_norm),
-            1.0f
-        );
+        if (!fuel_vk_renderer_draw_frame(
+                &rt->vk_renderer,
+                0.08f + 0.20f * speed_norm,
+                0.12f,
+                0.18f + 0.12f * (1.0f - speed_norm),
+                1.0f)
+            && rt->vk_renderer.stats.last_result == -1000001004) { /* VK_ERROR_OUT_OF_DATE_KHR */
+            (void)fuel_vk_renderer_resize(&rt->vk_renderer, rt->native_window, rt->surface_w, rt->surface_h);
+        }
     }
     return drawn;
 }

@@ -849,3 +849,33 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Proceed to **Phase 6 — Step 6B (`Texture Transcode Cache & HLSL -> SPIR-V Shader Pipeline`)** once CI confirms green.
+
+
+---
+
+## Entry #026 — `2026-12-10T16:28:22Z` | Adreno 650 Driver Hardening & Phase 6 Step 6B (Bounded `RGBA8` Texture Cache, Staging Upload & Live SPIR-V 1.0 Pipeline)
+
+### 1. Requested
+- Harden graphics/driver compatibility specifically for **Xiaomi Pad 6 (`Adreno 650`)** to prevent runtime Vulkan driver failures, and proceed to **Phase 6 — Step 6B** per `plan.md`.
+
+### 2. Commands & Actions Executed
+- **Hardened Xiaomi Pad 6 / Adreno 650 Vulkan Swapchain (`src/gfx/vulkan_swapchain.c`, `src/platform/android_bridge.c`):**
+  - Probed `supportedCompositeAlpha` across `{OPAQUE, INHERIT, PRE_MULTIPLIED, POST_MULTIPLIED}` instead of hardcoding `OPAQUE`, validated `preTransform` against `supportedTransforms`, clamped swapchain extents inside `[minImageExtent..maxImageExtent]` during split-screen/orientation changes, and added `VK_ERROR_OUT_OF_DATE_KHR` (`-1000001004`) automatic swapchain recreation in `fuel_android_tick_frame`.
+- **Created:**
+  - `_tools/hlsl_to_spv.py` — read-only `shaders/base.{vhl,phl}` validator & SPIR-V `1.0` (`0x07230203`, `adreno_v1_compat`) assembler for `vh_2d`/`ph_2d`.
+  - `include/fuel_spirv.h` & `src/gfx/tex_cache.c` — bounded LRU `BC1 -> RGBA8` cache (`fuel_tex_cache_*`) and header-free Vulkan `VK_FORMAT_R8G8B8A8_UNORM` texture uploader (`vkGetPhysicalDeviceMemoryProperties`, `VkBuffer` staging, `VK_QUEUE_FAMILY_IGNORED` `UNDEFINED -> TRANSFER_DST_OPTIMAL -> SHADER_READ_ONLY_OPTIMAL` barriers, `VkImageView`, `VkSampler`).
+  - `src/gfx/spirv_shaders.c` — SPIR-V `1.0` stream/version validator (`fuel_spirv_validate_module`) + live `VkShaderModule` / `VkDescriptorSetLayout` / `VkPipelineLayout` / `VkGraphicsPipeline` compilation verifier (`fuel_vk_test_compile_2d_pipeline`).
+  - `tests/test_spirv_tex.c` (`test_fuel_spirv_tex`).
+- **Updated:**
+  - `include/fuel_vk_swapchain.h` (`fuel_vk_get_iproc`, `fuel_vk_get_dproc` shared lookup helpers), `CMakeLists.txt`, `.github/workflows/build.yml`, `plan.md`, `README.md`, and `explanation.md` (Entry #026).
+
+### 3. Key Verification Results (Live Xiaomi Pad 6 Hardware + CI)
+- Previous CI run `48590325562` (`5e5670d`) confirmed all 3 jobs (`build-linux-x86_64`, `cross-compile-arm64`, `android-ndk-arm64`) **completed success**.
+- Local ARM64 (`clang 21.1.8` `-std=c11 -Wall -Wextra -Werror -pedantic -O3 -DNDEBUG`):
+  - `test_fuel_spirv_tex` (both asset-free and `.`):
+    `Live Vulkan GPU Driver Verified ('Adreno (TM) 650'): SPIR-V shaders=ok pipeline=ok (vkResult=0) & RGBA8 upload OK`
+  - `test_fuel_vulkan_swapchain`, `test_fuel_android_bridge .`, `_tools/hlsl_to_spv.py`, and `python3 -m py_compile _tools/*.py` all passed cleanly.
+- **Current Status:** Phase 6 Steps 6A & 6B Complete; pushing to verify GitHub Actions CI green.
+
+### 4. Next Step (According to `plan.md`)
+- Proceed to **Phase 6 — Step 6C (`Real 0x329ecce8 Mesh, 0x52f79f96 Rig & LMENU.DPC Menu GPU Rendering`)**.

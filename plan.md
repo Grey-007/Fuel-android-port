@@ -154,16 +154,16 @@
 ---
 
 ## Phase 6: Live Vulkan Swapchain, Real `.DPC` Geometry/Textures & SPIR-V Shaders
-**Status:** 🔄 **In Progress — Step 6A Complete, Step 6B Next**
+**Status:** 🔄 **In Progress — Steps 6A & 6B Complete, Step 6C Next**
 
 ### Objectives
 1. **Step 6A — Live `VkSurfaceKHR` / `VkSwapchainKHR` Renderer (`Adreno 650` TBDR) (Completed):**
    - Implemented header-free dynamic `dlopen` Vulkan 1.0 + `VK_KHR_surface` + `VK_KHR_android_surface` + `VK_KHR_swapchain` renderer (`include/fuel_vk_swapchain.h`, `src/gfx/vulkan_swapchain.c`), creating `VkDevice`, `VkCommandPool`, sync primitives, `VkSwapchainKHR`, `VkImageView`s, `VkFramebuffer`s, and a single-subpass TBDR `VkRenderPass` (`LOAD_OP_CLEAR` + `STORE_OP_STORE` + `PRESENT_SRC_KHR`).
-   - Wired swapchain lifecycle, dynamic resize recreation, and per-frame presentation cleanly into `FuelAndroidRuntime` (`android_bridge.c`, `android_main.c`) with deterministic non-fatal fallback on headless/CI hosts (`tests/test_vulkan_swapchain.c`).
-2. **Step 6B — Texture Transcode Cache & HLSL -> SPIR-V Shader Pipeline (Next):**
-   - Because live hardware probing verified `Adreno (TM) 650` reports `BC=no, ETC2=yes, ASTC=yes` in Vulkan, upload decoded `0x57b1f99e` DXT1/DXT5 textures to `VK_FORMAT_R8G8B8A8_UNORM` (with optional bounded UFS 3.1 ASTC/mipmap disk cache).
-   - Cross-compile `shaders/base.{vhl,phl}` and terrain/vehicle HLSL shaders (`hlsl_math.h`) to SPIR-V at build time (`dxc` / `glslangValidator` in CI) matching Direct3D 9 uniform constants (`VIEWPORT_RDR_CENTER`, `FOG_COLOR`).
-3. **Step 6C — Real `0x329ecce8` Mesh, `0x52f79f96` Rig & `LMENU.DPC` Menu Rendering:**
+   - Hardened Xiaomi Pad 6 / Adreno 650 SurfaceFlinger/Vulkan swapchain creation (`supportedCompositeAlpha` priority `{OPAQUE, INHERIT, PRE_MUL, POST_MUL}`, `supportedTransforms` check, `minImageExtent..maxImageExtent` clamping, and `VK_ERROR_OUT_OF_DATE_KHR` auto-recreation).
+2. **Step 6B — Texture Transcode Cache & HLSL -> SPIR-V Shader Pipeline (Completed):**
+   - Implemented bounded LRU software `BC1 -> RGBA8` transcode cache (`include/fuel_spirv.h`, `src/gfx/tex_cache.c`) + Vulkan `VK_FORMAT_R8G8B8A8_UNORM` staging uploader (`vkGetPhysicalDeviceMemoryProperties`, `VkBuffer` staging, `UNDEFINED -> TRANSFER_DST_OPTIMAL -> SHADER_READ_ONLY_OPTIMAL` `VK_QUEUE_FAMILY_IGNORED` barriers, `VkImageView`, `VkSampler`).
+   - Added `_tools/hlsl_to_spv.py` & `src/gfx/spirv_shaders.c` validating/emitting SPIR-V `1.0` (`adreno_v1_compat`) shaders matching `vh_2d`/`ph_2d`, and verified real `Adreno (TM) 650` `vkCreateShaderModule` + `vkCreateGraphicsPipelines` (`VK_SUCCESS`) + `RGBA8` upload live on Xiaomi Pad 6 hardware (`tests/test_spirv_tex.c`).
+3. **Step 6C — Real `0x329ecce8` Mesh, `0x52f79f96` Rig & `LMENU.DPC` Menu Rendering (Next):**
    - Decode vertex/index buffers (`0x329ecce8`) and rig transforms (`0x52f79f96`, `WHEELF`/`SUSP_*`) into Vulkan vertex/index buffers, and render interactive `GameTsc/Interface/*.tsc` menus on GPU.
 
 ### Exit Criteria
