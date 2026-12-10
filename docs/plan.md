@@ -195,13 +195,14 @@
 ---
 
 ## Phase 8: APK Packaging, Release Signing & Multi-Device Playability Validation
-**Status:** 🔄 **Next Up — Step 8A CI APK Packaging & Release Artifacts**
+**Status:** 🔄 **In Progress — Step 8A Complete (Pending CI Artifact Verification), Step 8B Device Validation Next**
 
 ### Objectives
-1. **Step 8A — Reproducible CI APK Build & Signed Release Artifacts:**
-   - Add `.github/workflows/android-apk.yml` producing clean debug & keystore-signed release `.apk` artifacts (`arm64-v8a`, zero copyrighted game files packaged).
-2. **Step 8B — Xiaomi Pad 6 Primary Benchmark & Multi-Device Compatibility Pass:**
-   - Validate sustained 30-minute gameplay on **Xiaomi Pad 6** (`2880×1800` `16:10`, thermal/FPS telemetry at `0.75×` and `1.0×` scale, `60`/`120 Hz`), plus secondary validation on a standard `16:9`/`20:9` Android device/emulator to confirm non-hardcoded UI/input/storage behavior.
+1. **Step 8A — Reproducible CI APK Build & Signed Release Artifacts (Implemented — Verifying CI):**
+   - Configured `android/settings.gradle.kts` (`pluginManagement` + `dependencyResolutionManagement`), `android/gradle.properties`, `android/app/build.gradle.kts` (`versionCode=2`, `versionName="0.8.0-alpha"`, Java 11, optional env keystore `signingConfigs`), `AndroidManifest.xml` fullscreen themes, and race-free pending asset URI handling in `android_main.c`.
+   - Added `.github/workflows/android-apk.yml` using JDK 17 + Android SDK 34 + Gradle 8.4 + `keytool` + `apksigner verify` to emit **`FuelPortable-arm64-debug.apk`** and **`FuelPortable-arm64-release-signed.apk`** (`arm64-v8a`, clean-room verified for zero game assets).
+2. **Step 8B — Xiaomi Pad 6 Primary Benchmark & Multi-Device Compatibility Pass (Next):**
+   - Install `FuelPortable-arm64-debug.apk` on **Xiaomi Pad 6** (`2880×1800` `16:10`, thermal/FPS telemetry, Bluetooth/USB controller connect/disconnect auto-hide overlay, SAF folder picker) and secondary Android hardware.
 
 ### Exit Criteria
 - [ ] Playable `Fuel-android-port` `.apk` installs and runs end-to-end with user-supplied PC `FUEL` data on Xiaomi Pad 6 and secondary Android hardware.

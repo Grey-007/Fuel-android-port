@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.grey007.fuel"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.5.0-alpha"
+        versionCode = 2
+        versionName = "0.8.0-alpha"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -24,9 +24,30 @@ android {
         }
     }
 
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    val ksPath = System.getenv("FUEL_KEYSTORE_PATH")
+    if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("FUEL_KEYSTORE_PASS") ?: "android"
+                keyAlias = System.getenv("FUEL_KEY_ALIAS") ?: "fuelrelease"
+                keyPassword = System.getenv("FUEL_KEY_PASS") ?: "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            val relSign = signingConfigs.findByName("release")
+            if (relSign != null) {
+                signingConfig = relSign
+            }
         }
     }
 

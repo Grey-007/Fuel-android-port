@@ -26,6 +26,8 @@ typedef struct AndroidHostState {
 
 static AndroidHostState *g_active_host = NULL;
 static atomic_int g_pending_ctrl_state = -1;
+static atomic_bool g_has_pending_asset_root = false;
+static char g_pending_asset_root[512] = {0};
 static char g_telemetry_snapshot[160] = {0};
 
 JNIEXPORT jstring JNICALL
@@ -47,13 +49,18 @@ Java_io_github_grey007_fuel_FuelNativeActivity_nativeOnAssetRootSelected(
     jstring path_or_uri
 ) {
     (void)thiz;
-    if (!env || !path_or_uri || !g_active_host) {
+    if (!env || !path_or_uri) {
         return;
     }
     const char *utf = (*env)->GetStringUTFChars(env, path_or_uri, NULL);
     if (utf) {
-        bool ok = fuel_android_remount_assets(&g_active_host->runtime, utf);
-        LOGI("Asset root selected '%s' -> mounted=%s", utf, ok ? "yes" : "no");
+        size_t len = strlen(utf);
+        if (len >= sizeof(g_pending_asset_root)) {
+            len = sizeof(g_pending_asset_root) - 1u;
+        }
+        memcpy(g_pending_asset_root, utf, len);
+        g_pending_asset_root[len] = '\0';
+        atomic_store(&g_has_pending_asset_root, true);
         (*env)->ReleaseStringUTFChars(env, path_or_uri, utf);
     }
 }
@@ -249,6 +256,11 @@ void android_main(struct android_app *app) {
                 return;
             }
             timeout_ms = 0;
+        }
+
+        if (atomic_exchange(&g_has_pending_asset_root, false)) {
+            bool ok = fuel_android_remount_assets(&host.runtime, g_pending_asset_root);
+            LOGI("Asset root applied '%s' -> mounted=%s", g_pending_asset_root, ok ? "yes" : "no");
         }
 
         int ctrl_upd = atomic_exchange(&g_pending_ctrl_state, -1);

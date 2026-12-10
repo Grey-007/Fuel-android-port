@@ -1016,3 +1016,30 @@
 
 ### 4. Next Step (According to `docs/plan.md`)
 - Proceed to **Phase 8 — Step 8A (`Reproducible CI APK Build & Signed Release Artifacts` in `.github/workflows/android-apk.yml`)** so the user can install and test the `.apk` on Xiaomi Pad 6 and other devices.
+
+
+---
+
+## Entry #032 — `2026-12-10T17:24:00Z` | Phase 8 Step 8A (Gradle 8.4 Setup, Signed APK Packaging Workflow & Pre-Install Fixes)
+
+### 1. Requested
+- Proceed to **Phase 8 Step 8A** to package, sign, and verify the installable Android `.apk` artifacts cleanly via GitHub Actions CI.
+
+### 2. Commands & Actions Executed
+- **Configured Gradle & Android Packaging Files:**
+  - `.gitignore`: added ignore rules for `*.apk`, `*.aab`, `*.keystore`, `*.jks`, `/android/.gradle/`, `/android/build/`, `/android/app/build/`, `/android/app/.cxx/`.
+  - `android/gradle.properties` & `android/settings.gradle.kts`: added `pluginManagement` (`google()`, `mavenCentral()`, `gradlePluginPortal()`) and `dependencyResolutionManagement` so Android Gradle Plugin `8.2.2` resolves cleanly.
+  - `android/app/build.gradle.kts`: set `versionCode = 2`, `versionName = "0.8.0-alpha"`, Java 11 `compileOptions`, and environment-driven `signingConfigs.release`.
+  - `android/app/src/main/AndroidManifest.xml`: added explicit dark/fullscreen activity themes (`Theme.DeviceDefault.NoActionBar` on `FuelLauncherActivity`, `Theme.NoTitleBar.Fullscreen` on `FuelNativeActivity`).
+  - `android/app/src/main/cpp/android_main.c`: buffered `nativeOnAssetRootSelected` into `g_has_pending_asset_root` / `g_pending_asset_root` so pre-loop JNI notifications before `g_active_host` initialization are applied safely on the first event iteration.
+- **Created:**
+  - `.github/workflows/android-apk.yml` — builds `FuelPortable-arm64-debug.apk` + keystore-signed `FuelPortable-arm64-release-signed.apk` using JDK 17, Android SDK 34 (`cmake;3.22.1`), Gradle 8.4, `keytool`, and `apksigner verify`, checks clean-room zero game assets inside the `.apk`, and uploads **`FuelPortable-arm64-apks`** artifacts.
+- **Updated:**
+  - `docs/SETUP.md`, `docs/plan.md`, `README.md`, and `docs/explanation.md` (Entry #032).
+
+### 3. Verification Results
+- Re-verified local ARM64 build + all 11 native C11 test suites (`-std=c11 -Wall -Wextra -Werror -pedantic -O3 -DNDEBUG`) + `_tools/*.py` compilation cleanly.
+- Pushing to verify **`.github/workflows/android-apk.yml`** produces downloadable, signature-verified `.apk` artifacts cleanly before notifying the user to install & test.
+
+### 4. Next Step (According to `docs/plan.md`)
+- Verify GitHub Actions APK artifact build completes green, then proceed to **Phase 8 — Step 8B (`Xiaomi Pad 6 & Multi-Device Playability Validation`)**.

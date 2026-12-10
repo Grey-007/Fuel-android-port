@@ -15,7 +15,8 @@ Clean-room, **strictly read-only** asset analysis tools, reverse-engineered form
 | **Phase 5 (5A–5C)** | Completed | Android Gradle/NDK `arm64-v8a` app shell, launcher settings (`FuelLauncherActivity`), SAF locator, auto-hiding touch overlay & BT/USB gamepad support, FPS/RAM/CPU HUD |
 | **Phase 6 (6A–6C)** | Completed | Adreno-hardened `VkSwapchainKHR`, bounded `BC1->RGBA8` cache + Vulkan staging uploader, SPIR-V 1.0 pipeline, `0x329ecce8`/`0x52f79f96`/`LMENU.DPC` GPU upload verified live on `Adreno 650` |
 | **Phase 7 (7A–7C)** | Completed | PE32 lifter (`FUEL.exe`), `libaaudio.so` + `.sdx`/`.wav`/`.bik` + offline profile, low-RAM/CPU optimizations, and async `StreamingPool` + `60 Hz` physics lock (`test_fuel_async_stream`) |
-| **Phase 8 (8A–8B)** | Next | CI `.apk` packaging & signing (`.github/workflows/android-apk.yml`) + multi-device playability validation |
+| **Phase 8 — Step 8A** | Implemented | Gradle 8.4 + `.github/workflows/android-apk.yml` packaging signed `FuelPortable-arm64-debug.apk` & `FuelPortable-arm64-release-signed.apk` |
+| **Phase 8 — Step 8B** | Next | On-device installation & multi-device gameplay/controller/telemetry validation |
 
 Full engineering plans and running chronological logs live in [`docs/plan.md`](docs/plan.md) and [`docs/explanation.md`](docs/explanation.md). Step-by-step installation, launcher settings & Android file setup live in [`docs/SETUP.md`](docs/SETUP.md).
 

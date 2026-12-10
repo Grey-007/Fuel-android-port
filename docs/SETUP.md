@@ -151,8 +151,10 @@ ctest --test-dir build --output-on-failure
   - Left stick `X` / D-pad: steer | `R2`/`RT`/`GAS`: throttle | `L2`/`LT`/`BRAKE`: brake
   - `A`: confirm | `B`: handbrake / back (`DInput` Space) | `X`: reset vehicle (`DInput` R) | `Y`: camera/view | `L1`/`R1`: bumpers | `Start`: pause | `Select`: map/back
   - Hardware USB keyboards (`WASD`, `Space`, `R`) work simultaneously.
-- **When is the APK ready to install?**
-  - **Not yet:** The project has completed Phase 6 + Phase 7 Step 7A (`FUEL.exe` PE32 boundary/IAT lifting + Android Launcher UI), while **Phase 7 Steps 7B–7C** (`AAudio`/world streaming) and **Phase 8** (APK packaging + signing workflow `.github/workflows/android-apk.yml`) produce the final installable `.apk`. Until Phase 8A completes, CI compiles `libfuel_android.so`, `FuelLauncherActivity.java`, and `FuelNativeActivity.java`.
+- **Installing & Testing the APK (`FuelPortable-arm64-*.apk`):**
+  1. Download **`FuelPortable-arm64-apks`** from GitHub Actions (`Build & Package Android APK (arm64-v8a)` -> Artifacts) or build locally via `gradle -p android assembleDebug assembleRelease`.
+  2. Install **`FuelPortable-arm64-debug.apk`** (or **`FuelPortable-arm64-release-signed.apk`**) onto your Xiaomi Pad 6 or Android `arm64-v8a` device via file manager or `adb install -r FuelPortable-arm64-debug.apk`.
+  3. Open **FUEL Portable** (`FuelLauncherActivity`), tap **Select PC FUEL Data Folder** (or place your PC `FUEL` folder at `/storage/emulated/0/FUEL` or `/storage/emulated/0/Android/data/io.github.grey007.fuel/files/FUEL`), configure display/FPS/RAM/CPU/controller options if desired, and tap **Launch FUEL**.
 - **Android Port Launcher Settings (`FuelLauncherActivity` & `fuel_runtime.cfg`):**
   - On startup, the launcher presents standard port configuration persisted to `<AppExternalFiles>/fuel_runtime.cfg`:
     - **PC `FUEL` Data Folder (`ACTION_OPEN_DOCUMENT_TREE`):** Pick and validate your `FUEL` directory cleanly.
