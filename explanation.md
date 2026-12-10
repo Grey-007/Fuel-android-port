@@ -879,3 +879,29 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Proceed to **Phase 6 — Step 6C (`Real 0x329ecce8 Mesh, 0x52f79f96 Rig & LMENU.DPC Menu GPU Rendering`)**.
+
+
+---
+
+## Entry #027 — `2026-12-10T16:33:03Z` | Anti-Hardcoding Cross-Snapdragon Audit, Runtime Config & CI Retry Hardening
+
+### 1. Requested
+- Ensure nothing is hardcoded to a single device so the port works cleanly across other Snapdragon/Android devices while keeping Xiaomi Pad 6 (`2880×1800`, `Adreno 650`) as the primary benchmark/test device.
+
+### 2. Commands & Actions Executed
+- **Inspected `1285ee2` GitHub Actions failure (`build-linux-x86_64`):**
+  - Confirmed `cross-compile-arm64` and `android-ndk-arm64` both succeeded; `build-linux-x86_64` hit transient Ubuntu `apt-get` exit code `100` during `Install build & cache tools`. Added `(sudo apt-get update || sudo apt-get update --fix-missing)` retry fallback across all 3 CI jobs in `.github/workflows/build.yml`.
+- **Audited entire `include/`, `src/`, and `android/` tree for device hardcoding and replaced every static assumption:**
+  - `src/gfx/gfx_context.c`: replaced static `#if defined(__aarch64__)` `supports_bc_textures = false` assumption with dynamic `fuel_vulkan_probe_device(&vk_info)` queries (`vk_info.supports_bc` + vendor-ID TBDR detection covering Qualcomm `0x5143`, ARM Mali `0x13B5`, PowerVR `0x1010`, and desktop GPUs).
+  - `src/gfx/spirv_shaders.c`: replaced fixed `1280x720` pipeline viewport/scissor with dynamic `vk->stats.extent_w × vk->stats.extent_h`.
+  - `include/fuel_android.h`, `src/platform/asset_locator.c`, `src/platform/android_bridge.c`, `android/app/src/main/cpp/android_main.c`: replaced hardcoded `0.75f` / fixed `60 Hz` / fixed paths with `fuel_android_load_config` (`fuel_runtime.cfg`: `res_scale`, `target_hz`, `fixed_physics_hz`), automatic panel-aware `fuel_android_pick_auto_res_scale(w, h)` (`1.0` on `<=1080p` phones, `0.75` on `>=1440p` tablets), and `getenv("EXTERNAL_STORAGE")` + SAF discovery.
+  - `tests/test_android_bridge.c`: added auto-`res_scale` (`1080p` vs `2880×1800`) and `fuel_runtime.cfg` roundtrip assertions.
+  - `SETUP.md` & `explanation.md` (Entry #027).
+
+### 3. Verification Results
+- Compiled `android_main.c` and all 7 C11 test suites cleanly under `-std=c11 -Wall -Wextra -Werror -pedantic -O3 -DNDEBUG`.
+- Executed `./build/test_core . --require-assets`, `./build/test_menu . --require-assets`, `./build/test_gameplay . --require-assets`, `./build/test_ext . --require-assets`, `./build/test_android_bridge .`, `./build/test_vulkan_swapchain`, and `./build/test_spirv_tex .` — **7 / 7 passed**.
+- **Current Status:** Zero hardcoded device lock-ins; Xiaomi Pad 6 remains primary benchmark target while runtime caps, scaling, shaders, and storage adapt across any Snapdragon/ARM64/x86_64 host.
+
+### 4. Next Step (According to `plan.md`)
+- Proceed to **Phase 6 — Step 6C (`Real 0x329ecce8 Mesh, 0x52f79f96 Rig & LMENU.DPC Menu GPU Rendering`)** once CI confirms green.

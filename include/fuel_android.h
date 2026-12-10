@@ -39,12 +39,20 @@ typedef struct FuelAndroidTouchZones {
     FuelAndroidRect handbrake_btn;
 } FuelAndroidTouchZones;
 
+typedef struct FuelAndroidConfig {
+    float res_scale;          /* 0.0f = auto from window size; else [0.25 .. 1.0] */
+    uint32_t target_hz;       /* e.g., 60 / 90 / 120 / 144 */
+    double fixed_physics_hz;  /* fixed simulation tick rate (default 60.0) */
+} FuelAndroidConfig;
+
 typedef struct FuelAndroidRuntime {
     FuelAndroidLifecycleState lifecycle;
     bool has_window;
     uint32_t surface_w;
     uint32_t surface_h;
     float res_scale;
+    bool auto_res_scale;
+    uint32_t target_hz;
     FuelUiViewport ui_viewport;
     char asset_root[512];
     bool assets_mounted;
@@ -160,6 +168,13 @@ bool fuel_android_discover_asset_root(
     char *out_path,
     size_t out_cap
 );
+
+bool fuel_android_load_config(
+    const char *config_dir,
+    FuelAndroidConfig *out_cfg
+);
+
+float fuel_android_pick_auto_res_scale(uint32_t width, uint32_t height);
 
 bool fuel_android_remount_assets(
     FuelAndroidRuntime *rt,

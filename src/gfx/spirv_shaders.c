@@ -412,8 +412,10 @@ bool fuel_vk_test_compile_2d_pipeline(
             };
             VkVtxInputABI vi = {19u, NULL, 0u, 1u, &vb, 3u, va};
             VkInputAsmABI ia = {20u, NULL, 0u, 3u, 0u}; /* TRIANGLE_LIST */
-            VkViewportABI vp = {0.0f, 0.0f, 1280.0f, 720.0f, 0.0f, 1.0f};
-            VkScissorABI sc = {0, 0, 1280u, 720u};
+            uint32_t vp_w = vk->stats.extent_w > 0u ? vk->stats.extent_w : 1280u;
+            uint32_t vp_h = vk->stats.extent_h > 0u ? vk->stats.extent_h : 720u;
+            VkViewportABI vp = {0.0f, 0.0f, (float)vp_w, (float)vp_h, 0.0f, 1.0f};
+            VkScissorABI sc = {0, 0, vp_w, vp_h};
             VkVpStateABI vps = {22u, NULL, 0u, 1u, &vp, 1u, &sc};
             VkRastABI rs = {23u, NULL, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0.0f, 0.0f, 0.0f, 1.0f};
             VkMsaaABI ms = {24u, NULL, 0u, 1u, 0u, 1.0f, NULL, 0u, 0u};

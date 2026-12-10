@@ -12,7 +12,9 @@ bool fuel_android_init(
     }
     memset(rt, 0, sizeof(*rt));
     rt->lifecycle = FUEL_ANDROID_STATE_CREATED;
-    rt->res_scale = (res_scale >= 0.25f && res_scale <= 1.0f) ? res_scale : 0.75f;
+    rt->auto_res_scale = (res_scale <= 0.0f);
+    rt->res_scale = (res_scale >= 0.25f && res_scale <= 1.0f) ? res_scale : 1.0f;
+    rt->target_hz = 60u;
 
     (void)fuel_dinput8_create(&rt->dinput);
     (void)fuel_xinput_init(&rt->xinput);
@@ -50,12 +52,17 @@ void fuel_android_on_window_created(
     rt->has_window = rt->gfx.framebuffer_rgba8 != NULL;
     rt->surface_w = rt->gfx.screen_w;
     rt->surface_h = rt->gfx.screen_h;
+    if (rt->auto_res_scale) {
+        rt->res_scale = fuel_android_pick_auto_res_scale(rt->surface_w, rt->surface_h);
+        rt->sim_clock.resolution_scale = rt->res_scale;
+    }
     rt->ui_viewport = fuel_compute_ui_viewport(rt->surface_w, rt->surface_h);
     fuel_android_compute_touch_zones(&rt->ui_viewport, &rt->touch_zones);
 
     fuel_vk_renderer_destroy(&rt->vk_renderer);
     if (preferred_backend != FUEL_GFX_BACKEND_HEADLESS) {
-        (void)fuel_vk_renderer_init(&rt->vk_renderer, rt->native_window, width, height, 60u);
+        uint32_t hz = rt->target_hz > 0u ? rt->target_hz : 60u;
+        (void)fuel_vk_renderer_init(&rt->vk_renderer, rt->native_window, width, height, hz);
     }
 }
 

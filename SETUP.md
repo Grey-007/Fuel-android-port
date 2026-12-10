@@ -150,8 +150,9 @@ ctest --test-dir build --output-on-failure
   - Left stick `X`: steer | `R2`/`RT`/`GAS`: throttle | `L2`/`LT`/`BRAKE`: brake
   - `A`: handbrake (`XInput`) / `B`: handbrake (`DInput` Space) | `Y`: reset | `Start`: pause
   - D-pad & USB keyboard (`WASD`, `Space`, `R`) work simultaneously.
-- **Recommended Thermal Setting on Xiaomi Pad 6 (`2880×1800` 16:10):**
-  - Default `res_scale = 0.75` (`2160×1350`) with `60 Hz` fixed-timestep physics gives crisp `16:10` visuals while minimizing Adreno 650 passive heat buildup; `1.0` (`2880×1800`) is selectable for full native sharpness.
+- **Adaptive Display Scaling & Optional Override (`fuel_runtime.cfg`):**
+  - By default (`res_scale=0.0` auto), the runtime picks `1.0` native resolution on `<=1080p` Snapdragon phones and `0.75` (`2160×1350`) on `>=1440p` high-DPI tablets like the **Xiaomi Pad 6 (`2880×1800`, 16:10)** while keeping `60 Hz` fixed-timestep physics locked across `60`/`120`/`144 Hz` screens.
+  - To customize per device, place `<AppExternalFiles>/fuel_runtime.cfg` with optional lines such as `res_scale=1.0`, `target_hz=120`, `fixed_physics_hz=60`.
 
 ---
 

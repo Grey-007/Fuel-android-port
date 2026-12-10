@@ -7,6 +7,7 @@
 #include <android_native_app_glue.h>
 #include <jni.h>
 
+#include <stdlib.h>
 #include <string.h>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "FuelAndroid", __VA_ARGS__)
@@ -147,18 +148,34 @@ void android_main(struct android_app *app) {
     const char *ext_path = (app->activity && app->activity->externalDataPath)
         ? app->activity->externalDataPath
         : "";
-    const char *candidates[4] = {
+    const char *env_ext = getenv("EXTERNAL_STORAGE");
+    char env_fuel[512];
+    env_fuel[0] = '\0';
+    if (env_ext && env_ext[0] != '\0' && strlen(env_ext) + 6u < sizeof(env_fuel)) {
+        memcpy(env_fuel, env_ext, strlen(env_ext));
+        memcpy(env_fuel + strlen(env_ext), "/FUEL", 6u);
+    }
+
+    const char *candidates[5] = {
         ext_path,
+        env_fuel,
         "/storage/emulated/0/FUEL",
         "/sdcard/FUEL",
         ""
     };
     char discovered[512];
     const char *initial_root = ext_path;
-    if (fuel_android_discover_asset_root(ext_path, candidates, 4u, discovered, sizeof(discovered))) {
+    if (fuel_android_discover_asset_root(ext_path, candidates, 5u, discovered, sizeof(discovered))) {
         initial_root = discovered;
     }
-    (void)fuel_android_init(&host.runtime, initial_root, 0.75f);
+
+    FuelAndroidConfig cfg;
+    (void)fuel_android_load_config(ext_path, &cfg);
+    (void)fuel_android_init(&host.runtime, initial_root, cfg.res_scale);
+    host.runtime.target_hz = cfg.target_hz;
+    if (cfg.fixed_physics_hz >= 30.0) {
+        fuel_sim_clock_init(&host.runtime.sim_clock, cfg.fixed_physics_hz, host.runtime.res_scale);
+    }
 
     app->userData = &host;
     app->onAppCmd = handle_cmd;

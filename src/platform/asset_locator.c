@@ -253,6 +253,64 @@ bool fuel_android_load_saved_asset_root(
     return fuel_uri_to_posix_path(line, out_path, out_cap);
 }
 
+bool fuel_android_load_config(
+    const char *config_dir,
+    FuelAndroidConfig *out_cfg
+) {
+    if (!out_cfg) {
+        return false;
+    }
+    out_cfg->res_scale = 0.0f; /* Auto-pick dynamically from surface dimensions */
+    out_cfg->target_hz = 60u;
+    out_cfg->fixed_physics_hz = 60.0;
+
+    if (!config_dir || !*config_dir) {
+        return false;
+    }
+    char cfg_file[1024];
+    if (!join_path_file(cfg_file, sizeof(cfg_file), config_dir, "fuel_runtime.cfg")) {
+        return false;
+    }
+    FILE *fp = fopen(cfg_file, "rb");
+    if (!fp) {
+        return false;
+    }
+    char line[256];
+    while (fgets(line, (int)sizeof(line), fp) != NULL) {
+        char key[64];
+        char val[64];
+        if (line[0] == '#' || line[0] == '\n' || line[0] == '\r') {
+            continue;
+        }
+        if (sscanf(line, "%63[^= \t]=%63s", key, val) == 2) {
+            if (strcmp(key, "res_scale") == 0) {
+                float f = 0.0f;
+                if (sscanf(val, "%f", &f) == 1 && (f == 0.0f || (f >= 0.25f && f <= 1.0f))) {
+                    out_cfg->res_scale = f;
+                }
+            } else if (strcmp(key, "target_hz") == 0) {
+                unsigned hz = 0u;
+                if (sscanf(val, "%u", &hz) == 1 && hz >= 30u && hz <= 240u) {
+                    out_cfg->target_hz = (uint32_t)hz;
+                }
+            } else if (strcmp(key, "fixed_physics_hz") == 0) {
+                double phz = 0.0;
+                if (sscanf(val, "%lf", &phz) == 1 && phz >= 30.0 && phz <= 240.0) {
+                    out_cfg->fixed_physics_hz = phz;
+                }
+            }
+        }
+    }
+    fclose(fp);
+    return true;
+}
+
+float fuel_android_pick_auto_res_scale(uint32_t width, uint32_t height) {
+    uint32_t short_edge = width < height ? width : height;
+    /* Preserve native crispness on <=1080p phones; scale 0.75x on >=1440p high-DPI tablets. */
+    return short_edge >= 1440u ? 0.75f : 1.0f;
+}
+
 bool fuel_android_discover_asset_root(
     const char *config_dir,
     const char *const *candidates,

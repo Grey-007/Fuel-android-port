@@ -5,6 +5,7 @@
 #include <dlfcn.h>
 #endif
 
+#include "fuel_ext.h"
 #include "fuel_gfx.h"
 
 #include <stdio.h>
@@ -74,22 +75,28 @@ bool fuel_gfx_probe_caps(FuelGfxBackendKind preferred, FuelGfxCaps *out_caps) {
     out_caps->gles_loader_found = has_gles;
 
     /*
-     * Portable capability defaults:
-     * - Mobile TBDR GPUs (e.g. Adreno/Mali/Apple) typically require software
-     *   BCn -> RGBA8/ASTC transcode unless desktop D3D/Vk BCn is exposed.
-     * - Keep fp16 + TBDR flags explicit so shaders avoid unbounded stalls.
+     * Dynamic capability query:
+     * - Probe live Vulkan device properties/features when Vulkan loader exists so
+     *   BCn hardware support and vendor TBDR status reflect actual silicon (any
+     *   Snapdragon Adreno, Mali, PowerVR, or desktop GPU) with zero hardcoding.
      */
+    out_caps->max_refresh_hz = 60u;
+    if (has_vk) {
+        FuelVulkanDeviceInfo vk_info;
+        if (fuel_vulkan_probe_device(&vk_info) && vk_info.device_found) {
+            out_caps->supports_bc_textures = vk_info.supports_bc;
+            out_caps->tbdr_tile_based =
+                (vk_info.vendor_id == 0x5143u     /* Qualcomm Adreno */
+                 || vk_info.vendor_id == 0x13B5u  /* ARM Mali */
+                 || vk_info.vendor_id == 0x1010u);/* Imagination PowerVR */
+            out_caps->supports_fp16 = out_caps->tbdr_tile_based;
+        }
+    } else {
 #if defined(__aarch64__) || defined(__arm__) || defined(__ANDROID__)
-    out_caps->tbdr_tile_based = true;
-    out_caps->supports_fp16 = true;
-    out_caps->supports_bc_textures = false;
-    out_caps->max_refresh_hz = 60u;
-#else
-    out_caps->tbdr_tile_based = false;
-    out_caps->supports_fp16 = false;
-    out_caps->supports_bc_textures = false;
-    out_caps->max_refresh_hz = 60u;
+        out_caps->tbdr_tile_based = true;
+        out_caps->supports_fp16 = true;
 #endif
+    }
 
     if (preferred == FUEL_GFX_BACKEND_VULKAN) {
         if (!has_vk) {

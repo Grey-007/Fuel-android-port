@@ -14,7 +14,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install build & cache tools
-        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build clang ccache
+        run: |
+          (sudo apt-get update || sudo apt-get update --fix-missing)
+          sudo apt-get install -y cmake ninja-build clang ccache
 
       - name: Restore ccache
         uses: actions/cache@v4
@@ -40,7 +42,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install aarch64 cross-toolchain & QEMU user emulation
-        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build gcc-aarch64-linux-gnu qemu-user ccache
+        run: |
+          (sudo apt-get update || sudo apt-get update --fix-missing)
+          sudo apt-get install -y cmake ninja-build gcc-aarch64-linux-gnu qemu-user ccache
 
       - name: Restore ARM64 ccache
         uses: actions/cache@v4
@@ -78,7 +82,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Ninja
-        run: sudo apt-get update && sudo apt-get install -y ninja-build cmake
+        run: |
+          (sudo apt-get update || sudo apt-get update --fix-missing)
+          sudo apt-get install -y ninja-build cmake
 
       - name: Build libfuel_android.so (arm64-v8a) with Android NDK
         run: |

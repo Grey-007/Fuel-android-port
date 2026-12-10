@@ -97,6 +97,25 @@ static void test_touch_zones_and_gamepad_bridge(void) {
     fuel_xinput_sample_merged(&di, &xi, 0u, &gp_in);
     CHECK(gp_in.throttle > 0.99f && gp_in.steer < -0.7f && gp_in.handbrake,
         "Android gamepad axes & keycodes merged into DI+XI");
+
+    /* Portable auto resolution scale across different phone/tablet panels */
+    CHECK(fabsf(fuel_android_pick_auto_res_scale(1920u, 1080u) - 1.0f) < 1e-4f,
+        "1080p phone auto res_scale == 1.0");
+    CHECK(fabsf(fuel_android_pick_auto_res_scale(2880u, 1800u) - 0.75f) < 1e-4f,
+        "2880x1800 high-DPI tablet auto res_scale == 0.75");
+
+    (void)mkdir("_output", 0755);
+    FILE *cfg_fp = fopen("_output/fuel_runtime.cfg", "wb");
+    CHECK(cfg_fp != NULL, "write sample fuel_runtime.cfg");
+    if (cfg_fp) {
+        fprintf(cfg_fp, "res_scale=0.5\ntarget_hz=120\nfixed_physics_hz=60\n");
+        fclose(cfg_fp);
+    }
+    FuelAndroidConfig rcfg;
+    CHECK(fuel_android_load_config("_output", &rcfg), "load fuel_runtime.cfg");
+    CHECK(fabsf(rcfg.res_scale - 0.5f) < 1e-4f && rcfg.target_hz == 120u,
+        "custom runtime config values parsed");
+    (void)remove("_output/fuel_runtime.cfg");
 }
 
 int main(int argc, char **argv) {
@@ -105,7 +124,7 @@ int main(int argc, char **argv) {
     test_touch_zones_and_gamepad_bridge();
 
     FuelAndroidRuntime rt;
-    CHECK(fuel_android_init(&rt, asset_root, 0.75f), "init android runtime");
+    CHECK(fuel_android_init(&rt, asset_root, 0.0f), "init android runtime with auto scale");
     CHECK(rt.lifecycle == FUEL_ANDROID_STATE_CREATED, "initial state CREATED");
 
     if (fuel_entrypoint_init(asset_root)) {
@@ -116,6 +135,7 @@ int main(int argc, char **argv) {
 
     fuel_android_on_window_created(&rt, 2880u, 1800u, FUEL_GFX_BACKEND_HEADLESS);
     CHECK(rt.has_window && rt.surface_w == 2880u && rt.surface_h == 1800u, "2880x1800 window created");
+    CHECK(fabsf(rt.res_scale - 0.75f) < 1e-4f, "auto scale picks 0.75 on high-DPI panel");
     CHECK(fabsf(rt.ui_viewport.scale - 2.25f) < 1e-4f, "16:10 viewport scaled dynamically");
 
     CHECK(fuel_android_tick_frame(&rt, 1.0 / 60.0, NULL, 0u) == 0u, "paused tick skipped");
