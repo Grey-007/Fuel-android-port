@@ -2,6 +2,7 @@
 #define FUEL_ANDROID_H
 
 #include "fuel_ext.h"
+#include "fuel_vk_swapchain.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -51,6 +52,8 @@ typedef struct FuelAndroidRuntime {
     FuelXInputState xinput;
     FuelAndroidTouchZones touch_zones;
     FuelGfxContext gfx;
+    FuelVkRenderer vk_renderer;
+    void *native_window;
     FuelSimClock sim_clock;
     FuelVehicleSimState vehicle_sim;
     FuelVulkanDeviceInfo vk_info;
@@ -62,6 +65,7 @@ bool fuel_android_init(
     float res_scale
 );
 
+void fuel_android_set_native_window(FuelAndroidRuntime *rt, void *native_window);
 void fuel_android_on_window_created(
     FuelAndroidRuntime *rt,
     uint32_t width,

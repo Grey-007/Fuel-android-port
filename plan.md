@@ -154,12 +154,13 @@
 ---
 
 ## Phase 6: Live Vulkan Swapchain, Real `.DPC` Geometry/Textures & SPIR-V Shaders
-**Status:** 🔄 **Next (Step 6A Queued Next)**
+**Status:** 🔄 **In Progress — Step 6A Complete, Step 6B Next**
 
 ### Objectives
-1. **Step 6A — Live `VkSurfaceKHR` / `VkSwapchainKHR` Renderer (`Adreno 650` TBDR):**
-   - Implement `VK_KHR_android_surface` (and portable X11/Wayland/headless surface hooks), `VkDevice` creation, single-subpass `VkRenderPass` (explicit `LOAD_OP_CLEAR`/`DONT_CARE` + `STORE_OP_STORE` for TBDR GMEM efficiency), double/triple-buffered swapchain, and runtime resolution scale (`1.0×` / `0.75×` / `0.5×`) + frame-pacing divisors (`60` / `72` / `120` / `144 Hz`).
-2. **Step 6B — Texture Transcode Cache & HLSL -> SPIR-V Shader Pipeline:**
+1. **Step 6A — Live `VkSurfaceKHR` / `VkSwapchainKHR` Renderer (`Adreno 650` TBDR) (Completed):**
+   - Implemented header-free dynamic `dlopen` Vulkan 1.0 + `VK_KHR_surface` + `VK_KHR_android_surface` + `VK_KHR_swapchain` renderer (`include/fuel_vk_swapchain.h`, `src/gfx/vulkan_swapchain.c`), creating `VkDevice`, `VkCommandPool`, sync primitives, `VkSwapchainKHR`, `VkImageView`s, `VkFramebuffer`s, and a single-subpass TBDR `VkRenderPass` (`LOAD_OP_CLEAR` + `STORE_OP_STORE` + `PRESENT_SRC_KHR`).
+   - Wired swapchain lifecycle, dynamic resize recreation, and per-frame presentation cleanly into `FuelAndroidRuntime` (`android_bridge.c`, `android_main.c`) with deterministic non-fatal fallback on headless/CI hosts (`tests/test_vulkan_swapchain.c`).
+2. **Step 6B — Texture Transcode Cache & HLSL -> SPIR-V Shader Pipeline (Next):**
    - Because live hardware probing verified `Adreno (TM) 650` reports `BC=no, ETC2=yes, ASTC=yes` in Vulkan, upload decoded `0x57b1f99e` DXT1/DXT5 textures to `VK_FORMAT_R8G8B8A8_UNORM` (with optional bounded UFS 3.1 ASTC/mipmap disk cache).
    - Cross-compile `shaders/base.{vhl,phl}` and terrain/vehicle HLSL shaders (`hlsl_math.h`) to SPIR-V at build time (`dxc` / `glslangValidator` in CI) matching Direct3D 9 uniform constants (`VIEWPORT_RDR_CENTER`, `FOG_COLOR`).
 3. **Step 6C — Real `0x329ecce8` Mesh, `0x52f79f96` Rig & `LMENU.DPC` Menu Rendering:**

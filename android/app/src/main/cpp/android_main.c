@@ -103,12 +103,14 @@ static void handle_cmd(struct android_app *app, int32_t cmd) {
             int32_t w = ANativeWindow_getWidth(app->window);
             int32_t h = ANativeWindow_getHeight(app->window);
             if (w > 0 && h > 0) {
+                fuel_android_set_native_window(&host->runtime, app->window);
                 fuel_android_on_window_created(&host->runtime, (uint32_t)w, (uint32_t)h, FUEL_GFX_BACKEND_AUTO);
-                LOGI("Window initialized: %ux%u backend=%s gpu=%s assets=%s",
+                LOGI("Window initialized: %ux%u backend=%s gpu=%s vk_swapchain=%s assets=%s",
                     host->runtime.surface_w,
                     host->runtime.surface_h,
                     host->runtime.gfx.caps.backend_name,
                     host->runtime.vk_info.device_found ? host->runtime.vk_info.device_name : "software",
+                    host->runtime.vk_renderer.stats.has_swapchain ? "yes" : "no",
                     host->runtime.assets_mounted ? host->runtime.asset_root : "none");
             }
         }
@@ -124,6 +126,7 @@ static void handle_cmd(struct android_app *app, int32_t cmd) {
         break;
     case APP_CMD_TERM_WINDOW:
         fuel_android_on_window_destroyed(&host->runtime);
+        fuel_android_set_native_window(&host->runtime, NULL);
         break;
     case APP_CMD_RESUME:
         fuel_android_on_resume(&host->runtime);

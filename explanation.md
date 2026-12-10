@@ -821,3 +821,31 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Proceed to **Phase 6 — Step 6A (`Live VkSurfaceKHR / VkSwapchainKHR Renderer` with Adreno 650 TBDR tuning)** once CI confirms green.
+
+
+---
+
+## Entry #025 — `2026-12-10T16:13:44Z` | Added `SETUP.md`, Updated `README.md` & Implemented Phase 6 Step 6A (`Live VkSurfaceKHR / VkSwapchainKHR Renderer`)
+
+### 1. Requested
+- Update `README.md`, create `SETUP.md` explaining how the Android APK runs and exact PC file setup from install to run, ensure past CI/compiler issues stay solved, and proceed per `plan.md` (**Phase 6 — Step 6A**).
+
+### 2. Commands & Actions Executed
+- **Created:**
+  - `SETUP.md` — end-to-end Android APK startup/SAF flow, exact PC `FUEL/` directory layout, USB/ADB push steps, Gradle/NDK & Termux build commands, touch/gamepad bindings, Xiaomi Pad 6 thermal defaults (`res_scale=0.75`), and troubleshooting.
+  - `include/fuel_vk_swapchain.h` & `src/gfx/vulkan_swapchain.c` — header-free dynamic `dlopen` Vulkan 1.0 + `VK_KHR_surface` + `VK_KHR_android_surface` + `VK_KHR_swapchain` renderer creating `VkDevice`, `VkCommandPool`, sync primitives, `VkSwapchainKHR`, `VkImageView`s, `VkFramebuffer`s, and a single-subpass TBDR `VkRenderPass` (`LOAD_OP_CLEAR` + `STORE_OP_STORE`), with non-fatal fallback on headless/CI hosts.
+  - `tests/test_vulkan_swapchain.c` — unit/hardware verification of `FuelVkRenderer` creation, command pool/sync allocation, non-surface resize/draw safety, and clean destruction.
+- **Updated:**
+  - `README.md` — updated status table (Phases 1–5 + Phase 6 Step 6A complete), repository tree, `SETUP.md` links, and test commands.
+  - `include/fuel_android.h`, `src/platform/android_bridge.c`, `android/app/src/main/cpp/android_main.c` — integrated `FuelVkRenderer` into Android window creation, resize, destruction, and per-frame presentation.
+  - `CMakeLists.txt`, `.github/workflows/build.yml` (`test_fuel_vulkan_swapchain` added to CTest & `qemu-aarch64`), `plan.md`, and `explanation.md` (Entry #025).
+- **Verified locally (`clang 21.1.8` `-std=c11 -Wall -Wextra -Werror -pedantic -O3 -DNDEBUG`):**
+  - Compiled `android_main.c` and all 6 unit/integration test targets cleanly.
+  - Passed all 6 test suites in both asset-free CI simulation (`build/empty_ci`) and `--require-assets` mode (`Vulkan device verified headless: 'Adreno (TM) 650' (queue_family=0)`).
+
+### 3. Key Findings & Current Status
+- All prior error vectors (`-DNDEBUG` unused variables, GCC `-Wformat-truncation`, `fwrite` unchecked returns, NDK r30 `android_native_app_glue.h` `-Wstrict-prototypes`, and Adreno 650 `BC=no`) remain regression-guarded cleanly.
+- **Current Status:** Phase 6 Step 6A complete; pushing to confirm all 3 GitHub Actions jobs pass.
+
+### 4. Next Step (According to `plan.md`)
+- Proceed to **Phase 6 — Step 6B (`Texture Transcode Cache & HLSL -> SPIR-V Shader Pipeline`)** once CI confirms green.

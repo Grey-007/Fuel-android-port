@@ -66,6 +66,7 @@ jobs:
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_gameplay .
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_ext .
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_android_bridge .
+          qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_vulkan_swapchain
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_menu_harness . --backend headless --smoke
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_gameplay_harness . --backend headless --frames 30 --smoke
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_ext_harness . --smoke
