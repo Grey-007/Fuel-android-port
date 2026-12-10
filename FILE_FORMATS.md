@@ -159,7 +159,7 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
 - **Observed Count / Size:** **231 files**, **257,619 lines**, **9,620,203 bytes (9.17 MiB)**
 - **Encoding / Structure:** **100% plain-text** ASCII/UTF-8 Asobo script & parameter tables (uncompressed, unencrypted).
   - Top directives: `VehiclePP` (`56,357` entries in `Param/VehiclesParam.tsc`), `EMD_SetCheckpoint` (`19,155`), `EMD_Begin` (`5,736` mission blocks in `GameTsc/Story/`), plus `335` `CreatePage` UI screens (`GameTsc/Interface/`).
-  - **UI Virtual Canvas (`1280 × 720`, `16:9`):** Full-screen UI rects (e.g., `HubChallengesDescription.tsc`, `InfoBoxGarageVehicleIsLocked.tsc`) target `0, 0, 1280, 720` (`480` vertical baselines, etc.). On **Xiaomi Pad 6 (`2880×1800`, `16:10`)**, a `2.25×` width scale yields `2880×1620` (90 px top/bottom HUD margin or `16:10` 3D viewport expansion with centered `16:9` HUD).
+  - **UI Virtual Canvas (`1280 × 720`, `16:9`):** Full-screen UI rects (e.g., `HubChallengesDescription.tsc`, `InfoBoxGarageVehicleIsLocked.tsc`) target `0, 0, 1280, 720` (`480` vertical baselines, etc.). Runtime scaling must adapt dynamically to arbitrary aspect ratios (`16:9`, `16:10`, `4:3`, etc.); on our primary **Xiaomi Pad 6 (`2880×1800`, `16:10`)** test display, a `2.25×` width scale yields `2880×1620` (90 px top/bottom HUD margin or `16:10` 3D viewport expansion with centered `16:9` HUD).
   - `LangDef.tsc` maps `TT_NUM` / `TSC_ID` / `WAV_ID` across `ENGLISH` (`1`), `ENGLISH_UK` (`10`), `FRENCH` (`2`), `SPANISH` (`3`), `GERMAN` (`4`), and `ITALIAN` (`5`).
 
 ### 2.5 Shaders (`.vhl`, `.phl`, `.h`, `.psh`), Localization (`.pc`), Params & Configs

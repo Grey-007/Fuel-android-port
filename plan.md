@@ -1,8 +1,8 @@
 # Master Engineering Plan — FUEL (2009) Asset & Format Analysis (Android ARM64)
 
-> **Project Goal:** Systematically reverse-engineer the file formats, archive structures, and asset/configuration layout of **FUEL (2009, PC)** strictly read-only, and build clean, modular inspection/unpacking tools and prototype integrations on **Android ARM64 (Termux)** targeting the **Xiaomi Pad 6**.
+> **Project Goal:** Systematically reverse-engineer the file formats, archive structures, and asset/configuration layout of **FUEL (2009, PC)** strictly read-only, and build clean, portable, modular inspection/unpacking tools and prototype integrations on **Android ARM64** (and broadly supported hardware).
 >
-> **Locked Hardware Target:** See [HARDWARE_TARGET.md](HARDWARE_TARGET.md) — **Xiaomi Pad 6** (`Snapdragon 870` / `Adreno 650` GPU, `6 GB / 8 GB LPDDR5 RAM`, `UFS 3.1` storage, `11" 2880×1800` `16:10` display up to `144 Hz`). Every tool, parser, resolution/scaling choice, and prototype plan must account for Adreno 650 GPU/driver behavior, Android ARM64 memory/thermal limits, and the `2880×1800` `16:10` screen.
+> **Primary Test Device & Portability Rule:** See [HARDWARE_TARGET.md](HARDWARE_TARGET.md) — **Xiaomi Pad 6** (`Snapdragon 870` / `Adreno 650`, `6/8 GB LPDDR5`, `UFS 3.1`, `2880×1800` `16:10` up to `144 Hz`) is our **primary testing and benchmark device**, **NOT** a hard lock-in. All paths, build scripts, scaling, input/display handling, and runtime architecture must remain **portable** across other devices and broadly supported hardware.
 >
 > **Strict Rule:** Never skip phases, never jump ahead, and never modify original game files. Every phase must meet its Exit Criteria before the next phase begins.
 
@@ -10,9 +10,10 @@
 
 ## Core Architectural Principles (Cross-Phase Strategy)
 1. **Reuse Existing Tooling & Ghidra Analysis:** Leverage existing recompilation frameworks (such as `recomp-kit` / proven Win32 shim patterns) and **Ghidra** for static binary/function analysis (`FUEL.exe`, `binkw32.dll`, `xlive.dll`) rather than reimplementing infrastructure from scratch.
-2. **DirectX Version Identification & Adreno 650 Backend Target:** Determine the exact DirectX API version and shader model used by `FUEL.exe` / `shaders/*`, then select and target a matching graphics backend suited to **Adreno 650** (TBDR Vulkan / OpenGL ES) and the **16:10 (`2880×1800`, up to `144 Hz`)** display.
-3. **Build/Object Caching & CI Offload:** Use persistent build/object caching (`ccache` / incremental artifacts) and offload heavy ARM64 compilation or large Ghidra/recompilation jobs to remote **CI / GitHub Actions** when the Xiaomi Pad 6's shared 6–8 GB LPDDR5 RAM or passive thermal envelope becomes a bottleneck.
+2. **DirectX Version Identification & Portable Graphics Backend:** Determine the exact DirectX API version and shader model used by `FUEL.exe` / `shaders/*`, then select a portable graphics backend (Vulkan / OpenGL ES with capability detection) tested on **Adreno 650** and arbitrary display aspect ratios (benchmarking on **`2880×1800` `16:10`, up to `144 Hz`**).
+3. **Build/Object Caching & CI Offload:** Use persistent build/object caching (`ccache` / incremental artifacts) and offload heavy ARM64 compilation or large Ghidra/recompilation jobs to remote **CI / GitHub Actions** when mobile RAM or passive thermal headroom is a bottleneck.
 4. **Incremental Bring-Up Milestones (`entrypoint -> menu -> gameplay`):** Sequence execution milestones strictly incrementally — **`entrypoint` → `menu` → `gameplay`** — resolving missing Win32/runtime blockers one by one as actually encountered rather than implementing every Windows API upfront.
+5. **Broad-Device Portability:** Avoid hardcoded device paths, fixed display resolutions, or GPU-vendor-only assumptions in paths, build scripts, scaling, input, or display layers.
 
 ---
 
@@ -105,9 +106,9 @@
 1. **Define Clean Module Boundaries & Reuse Existing Tooling:**
    - Separate format parsing libraries (pure data/stream readers) from CLI tools, asset indexers, and any Android ARM64 runtime/recompilation shims.
    - Reuse **Ghidra** binary analysis outputs and existing recompilation / Win32 shim tooling (`recomp-kit` patterns) rather than writing monolithic custom emulators or implementing unused Win32 APIs upfront.
-2. **Graphics Backend & Hardware Alignment (Adreno 650 + `2880×1800` 16:10):**
-   - Map the verified DirectX version identified in Phase 2 to a clean graphics backend for **Adreno 650** (respecting TBDR tile memory, precision qualifiers, and supported compressed texture formats).
-   - Ensure UI/HUD aspect-ratio handling (`16:10`), resolution scaling (`2880×1800` native and 16:10 scaled modes), and frame-pacing choices (`60/72/120/144 Hz` divisors) respect Snapdragon 870 thermal and memory limits per [HARDWARE_TARGET.md](HARDWARE_TARGET.md).
+2. **Portable Graphics Backend & Display Scaling (Adreno 650 Baseline + Multi-Device Support):**
+   - Map the verified DirectX 9 API (`d3d9.dll` + `d3dx9_39.dll`) to a portable graphics backend (Vulkan / OpenGL ES with runtime capability checks, BCn hardware use + fallback paths), respecting TBDR best practices benchmarked on **Adreno 650**.
+   - Keep UI/HUD scaling (`1280×720` virtual canvas), 3D viewport aspect-ratio handling, resolution scaling, and frame-pacing divisors runtime-configurable for **any** screen (using `2880×1800` `16:10` up to `144 Hz` on Xiaomi Pad 6 as our primary benchmark).
 3. **Build Caching & CI Offload:**
    - Enable compiler/object caching (`ccache` / `build/` cache dirs, ignored in `.gitignore`) for fast iterative builds, and structure ARM64 native build pipelines so heavy C/C++ or recompilation builds can be offloaded to **CI / GitHub Actions** when tablet RAM/thermals are constrained.
 4. **Incremental Integration Milestones (`entrypoint -> menu -> gameplay`):**

@@ -403,3 +403,32 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Begin **Phase 4 (Milestone 4A — `entrypoint` Architecture)**: design the modular Android ARM64 library/prototype layout (separating pure `.DPC`/`.sdx`/`.tsc` readers from CLI/runtime shims, defining the `recomp-kit` / Ghidra Win32-stub + D3D9-to-Vulkan Adreno 650 backend plan, `ccache`/CI workflow skeleton, and incremental `entrypoint` bring-up checklist).
+
+---
+
+## Entry #011 — `2026-12-10T09:30:38Z` | Portability & Multi-Device Rule Locked + Step 3F Verification
+
+### 1. Requested
+- Apply the **Portability & Target Device Rule**: treat the Xiaomi Pad 6 (`Snapdragon 870`, `Adreno 650`, `2880×1800` `16:10`) as our **primary testing and benchmark device**, NOT a hard lock-in; keep all paths, build scripts, scaling, input/display handling, and runtime architecture portable across other devices and broadly supported hardware.
+- Execute/verify Step 3F (`_tools/tsc_inspect.py` with configurable roots and device-agnostic layout bounds, plus full verification checks across `_tools/dpc_unpack.py`, `_tools/shader_inspect.py`, and `_tools/tsc_inspect.py`), update docs (`HARDWARE_TARGET.md`, `plan.md`, `FILE_FORMATS.md`), append to `explanation.md`, and commit cleanly.
+
+### 2. Commands & Actions Executed
+- **Updated:**
+  - `HARDWARE_TARGET.md` — reframed Xiaomi Pad 6 as primary test/benchmark baseline and added Section 3 (**Cross-Device Portability Guarantees**: CLI/relative paths, capability-driven graphics + BCn fallback paths, portable input & cross-platform build scripts, aspect-ratio-independent UI/viewport scaling).
+  - `plan.md` — replaced hard-lock language with primary-test-device + broad-portability principles across header, Core Architectural Principles, and Phase 4; confirmed Phase 3 Complete & Phase 4 Unlocked.
+  - `FILE_FORMATS.md` — updated Section 2.4 UI virtual canvas note for portable runtime scaling across arbitrary aspect ratios alongside `2880×1800` `16:10`.
+  - `_tools/tsc_inspect.py` — added `--subpath` configurable root scanning and `AddMenuItem*` rect bounds detection (`Observed UI virtual canvas bounds: 1864x995`, alongside `1280×720` fullscreen rects).
+- **Executed Phase 3 Verification Suite:**
+  - `python3 _tools/tsc_inspect.py`
+  - `python3 _tools/tsc_inspect.py --subpath GameTsc/Interface`
+  - `python3 _tools/shader_inspect.py`
+  - `python3 _tools/dpc_unpack.py DATAS/LMENU.DPC --list --max-items 5`
+- **Updated `explanation.md`:** appended Entry #011.
+
+### 3. Key Findings & Current Status
+- `GameTsc/Interface` (`191` files, `5,825` lines) uses `AddMenuItemImage` (`1,527`), `AddTTInfos` (`991`), `AddMenuItemLabelDyn` (`711`), `AddMenuItemLabelTT` (`674`), `AddMenuItemFillRect` (`545`), and `CreatePage` (`335`), with `1280×720` fullscreen overlays and offscreen/extended item bounds up to `1864×995`.
+- All Phase 3 tools (`_tools/dpc_unpack.py`, `_tools/shader_inspect.py`, `_tools/tsc_inspect.py`) pass read-only verification with configurable paths and zero original game file modifications.
+- **Current Status:** Phase 3 Complete; **Phase 4 Unlocked** with portability and primary-test-device baseline codified.
+
+### 4. Next Step (According to `plan.md`)
+- Begin **Phase 4 (Milestone 4A — `entrypoint` Architecture)**: design a portable, modular library/prototype layout (pure `.DPC`/`.sdx`/`.tsc` readers decoupled from CLI/runtime layers, `recomp-kit` / Ghidra Win32-stub + capability-driven Direct3D 9-to-Vulkan backend plan benchmarked on Adreno 650, `ccache`/CI workflow skeleton, and incremental `entrypoint -> menu -> gameplay` bring-up).

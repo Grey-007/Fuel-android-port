@@ -5,7 +5,8 @@ Streams all .tsc and .pc files line-by-line (bounded memory) to catalog:
   - File/line/byte totals across root, GameTsc/, Param/, trtext/, and Input/
   - Top Asobo script directives (e.g. CreatePage, AddMenuItem*, EMD_*, VehiclePP)
   - Referenced asset extensions (.dpc, .bik, .wav, .sdx, .tsc)
-  - UI/resolution/aspect-ratio/FOV directives for 2880x1800 (16:10) planning
+  - UI/resolution/aspect-ratio/FOV cues & virtual canvas bounds (device-agnostic,
+    with optional 2880x1800 16:10 primary test scaling notes)
   - Localization string table counts in trtext/*.pc and Input/input.PC inspection
 """
 
@@ -40,10 +41,17 @@ def iter_files(root: Path, exts: set[str]) -> list[Path]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read-only .tsc and .pc indexer.")
     parser.add_argument("--root", type=Path, default=Path("."), help="Workspace root.")
+    parser.add_argument(
+        "--subpath",
+        type=Path,
+        default=None,
+        help="Optional subdirectory under --root to scan (e.g. GameTsc/Interface).",
+    )
     args = parser.parse_args(argv)
 
-    tsc_files = iter_files(args.root, {".tsc"})
-    pc_files = iter_files(args.root, {".pc"})
+    scan_root = args.root / args.subpath if args.subpath else args.root
+    tsc_files = iter_files(scan_root, {".tsc"})
+    pc_files = iter_files(scan_root, {".pc"})
 
     tsc_lines = 0
     tsc_bytes = 0
@@ -52,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     sample_refs: dict[str, list[str]] = collections.defaultdict(list)
     ui_pages: list[str] = []
     layout_hits: list[tuple[str, int, str]] = []
+    rect_bounds = [0, 0]  # max (x+w), (y+h) observed on AddMenuItem* rects
 
     for p in tsc_files:
         sz = p.lstat().st_size
@@ -69,6 +78,15 @@ def main(argv: list[str] | None = None) -> int:
                     parts = line.split(None, 2)
                     if len(parts) >= 2:
                         ui_pages.append(parts[1])
+                elif tok.startswith("AddMenuItem"):
+                    parts = line.split()
+                    # Heuristic: extract integer x y w h near columns 4..8
+                    ints = [int(x) for x in parts[4:8] if x.lstrip("-").isdigit()]
+                    if len(ints) == 4:
+                        x, y, w, h = ints
+                        if 0 <= x + w <= 4096 and 0 <= y + h <= 4096:
+                            rect_bounds[0] = max(rect_bounds[0], x + w)
+                            rect_bounds[1] = max(rect_bounds[1], y + h)
                 for m in ASSET_REF_RE.finditer(line):
                     ref = m.group(1)
                     ext = Path(ref).suffix.lower()
@@ -89,6 +107,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {ext:6s}: {cnt:5d} refs | samples={sample_refs[ext]}")
 
     print(f"\nInterface CreatePage count: {len(ui_pages)} | sample pages: {ui_pages[:15]}")
+    if rect_bounds[0] > 0 and rect_bounds[1] > 0:
+        print(
+            f"Observed UI virtual canvas bounds: {rect_bounds[0]}x{rect_bounds[1]} "
+            f"(portable fit: preserve aspect & anchor/letterbox; e.g. 2880x1800 16:10 -> "
+            f"2.25x width = 2880x1620 HUD + 90px top/bottom margin)"
+        )
     if layout_hits:
         print("Sample UI/layout/aspect cues:")
         for fp, ln, txt in layout_hits[:10]:

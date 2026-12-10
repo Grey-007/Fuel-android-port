@@ -1,10 +1,10 @@
-# Target Hardware Specification & Engineering Constraints
+# Target Hardware Baseline & Portability Specification
 
-> **Locked Project Target:** All archive tools, parsers, memory budgets, texture/shader analysis, resolution/aspect-ratio scaling choices, and rendering/integration prototypes must conform to this target hardware profile.
+> **Portability & Target Device Rule:** Treat the **Xiaomi Pad 6** (`Snapdragon 870`, `Adreno 650`, `2880×1800` `16:10`) as our **primary testing and benchmark device**, **NOT** a hard lock-in. Keep all paths, build scripts, resolution/aspect-ratio scaling, input/display handling, and runtime architecture **portable** so tooling and prototypes run cleanly across other devices and broadly supported hardware.
 
 ---
 
-## 1. Locked Target Device: Xiaomi Pad 6 (Android ARM64)
+## 1. Primary Test & Benchmark Device: Xiaomi Pad 6 (Android ARM64)
 
 | Subsystem | Specification |
 |---|---|
@@ -36,6 +36,11 @@
 - **Adreno 650 GPU & Driver Behavior:**
   - Adreno 650 uses a **tile-based deferred renderer (TBDR)** architecture (GMEM tile memory). Once `FUEL.exe`'s exact DirectX version is verified in Phase 2, any chosen graphics backend targeting Vulkan / OpenGL ES on Adreno 650 must respect TBDR best practices: avoid unnecessary render-target loads/stores/clears mid-pass, minimize heavy full-screen multi-pass overdraw, and handle Adreno shader compiler quirks conservatively (explicit precision qualifiers in GLSL/ESSL, clean SPIR-V/GLSL translation when converting legacy PC `.vhl`/`.phl`/`.psh` shaders).
   - **Texture Compression & Memory Footprint:** PC `.DPC` textures (likely DXT/BCn or uncompressed formats—to be verified in Phase 2/3) must be evaluated against Adreno 650 hardware support (ASTC / ETC2 / BCn support via Vulkan/GLES extensions) and kept within mobile VRAM/RAM budgets.
-- **16:10 `2880 × 1800` Display & 144 Hz Refresh:**
-  - The 2009 PC release targets 4:3 / 16:9 / 16:10 PC displays (`GameTsc/Interface/`, HUD/FOV parameters). Any UI/viewport or asset-preview prototype must handle **16:10 (`1.6:1`) aspect ratio** cleanly without stretching or clipping HUD elements.
-  - **2880 × 1800** native resolution is high pixel-count for mobile fillrate (~5.18 MP/frame). When prototyping real-time rendering or previews, design resolution-scaling options (e.g., native `2880×1800`, 75% `2160×1350`, or 50% `1440×900` integer-friendly 16:10 scale) and frame-pacing targets (e.g., 60 / 72 / 120 / 144 Hz divisors) to maintain thermal stability on Adreno 650.
+- **16:10 `2880 × 1800` Test Display & Portable Scaling:**
+  - The 2009 PC release uses a `1280×720` (`16:9`) virtual UI canvas (`GameTsc/Interface/`) alongside configurable 3D viewport/FOV parameters. All UI/viewport scaling math MUST be **aspect-ratio and resolution independent** (dynamically computing scale + safe-area/letterbox/anchor offsets from actual window dimensions at runtime rather than hardcoding `2880×1800` or `16:10`).
+  - On our **Xiaomi Pad 6 primary test device (`2880×1800`, `16:10`, up to `144 Hz`)**, runtime resolution-scaling options (e.g., 100% native, 75%, or 50% scale) and configurable frame-pacing targets (60 / 72 / 120 / 144 Hz or display-queried vsync divisors) prevent thermal throttling on Adreno 650 while remaining equally valid on any `16:9`, `16:10`, `20:9`, or desktop display.
+
+## 3. Cross-Device Portability Guarantees
+- **Paths & Environment:** Never hardcode `/data/data/com.termux/...` or device-specific mount paths inside `_tools/` or runtime source code; resolve workspace/asset paths via CLI arguments, relative paths, or environment/config overrides.
+- **Graphics & Texture Fallbacks:** Treat Adreno 650's native BCn (`VK_FORMAT_BC1_*` etc.) and TBDR tuning as a benchmark baseline, while keeping graphics backend queries capability-driven (`VkPhysicalDeviceFeatures` / extension checks + software BCn→RGBA8/ASTC fallback paths for GPUs lacking hardware BCn).
+- **Input & Build Portability:** Abstract gamepad (XInput/Android GameController), touch, and keyboard bindings cleanly behind portable input interfaces, and keep CMake/CI build scripts cross-platform (`aarch64` Android, `x86_64` Linux/CI).
