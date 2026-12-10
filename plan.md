@@ -147,7 +147,7 @@
    - Route Android `AMotionEvent` multi-touch steering/throttle/brake/handbrake zones (dynamically anchored via `FuelUiViewport`) and Android hardware gamepad axes/triggers (`AInputEvent` `AINPUT_SOURCE_GAMEPAD`/`JOYSTICK`) into `FuelDInput8State` & `FuelXInputState`.
 
 ### Exit Criteria
-- [ ] `android/` CMake/NDK `libfuel_android.so` builds cleanly locally & in GitHub Actions CI.
+- [x] `android/` CMake/NDK `libfuel_android.so` builds cleanly locally & in GitHub Actions CI (`build-linux-x86_64`, `cross-compile-arm64`, and `android-ndk-arm64` verified green).
 - [ ] `NativeActivity` boots on Android (`arm64-v8a`), resolves external `<asset_root>`, and reads touch/gamepad input without crashing.
 
 ---

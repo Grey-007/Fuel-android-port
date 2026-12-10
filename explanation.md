@@ -743,3 +743,28 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Proceed to **Phase 5 — Step 5B (`Scoped Storage SAF & External PC Asset Locator`)** once GitHub Actions CI confirms green across `x86_64`, `arm64`, and `android-ndk-arm64`.
+
+
+---
+
+## Entry #022 — `2026-12-10T15:54:24Z` | Verified GitHub Actions CI Green (`x86_64`, `arm64`, `android-ndk-arm64`)
+
+### 1. Requested
+- Resolve remaining GitHub Actions CI failure (`android-ndk-arm64`) and verify all workflow jobs turn green.
+
+### 2. Commands & Actions Executed
+- Captured exact NDK r30 (`30.0.16248370`) compiler diagnostic via CI (`0a69846`):
+  - `android_native_app_glue.h:342:10: error: a function declaration without a prototype is deprecated in all versions of C [-Werror,-Wstrict-prototypes]` (`void app_dummy();`).
+- Updated `android/app/src/main/cpp/CMakeLists.txt` (`6a536dc`) to add `-Wno-strict-prototypes` on `native_app_glue` and `fuel_android` (keeping `-Wall -Wextra -Werror -pedantic` intact on `fuel_core`), harden `ANDROID_NDK` lookup, and export `-u ANativeActivity_onCreate`.
+- Checked GitHub Actions run `48585721713` (`https://github.com/Grey-007/Fuel-android-port/actions/runs/48585721713`) via GitHub API.
+- Updated `plan.md` Phase 5 Exit Criterion #1 (`[x]`) and `explanation.md` (Entry #022).
+
+### 3. Verification Results
+- GitHub Actions Run `48585721713` (`6a536dc`):
+  - `build-linux-x86_64`: **completed success** (`ctest --test-dir build`, `python3 -m py_compile _tools/*.py`)
+  - `cross-compile-arm64`: **completed success** (`aarch64-linux-gnu-gcc`, all 5 `qemu-aarch64` unit tests + 3 `--smoke` harnesses)
+  - `android-ndk-arm64`: **completed success** (`libfuel_android.so` built cleanly for `arm64-v8a` with NDK API 24)
+- **Current Status:** Phase 5 Step 5A verified green across all 3 CI targets; zero original game files modified.
+
+### 4. Next Step (According to `plan.md`)
+- Proceed to **Phase 5 — Step 5B (`Scoped Storage SAF & External PC Asset Locator`)** so the Android APK lets users pick/mount their legal PC `FUEL` directory cleanly without copying 3.82 GiB of assets internally.
