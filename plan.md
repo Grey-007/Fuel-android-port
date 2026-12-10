@@ -66,7 +66,7 @@
 ---
 
 ## Phase 3: Safe, Read-Only Unpacker & Parser Scripts (`_tools/`)
-**Status:** 🔄 **In Progress — Steps 3A, 3B & 3C (LZSS Codec) Complete** (`_tools/scan_containers.py`, `_tools/extract_sample.py`, `_tools/asobo_lzss.py` verified; full multi-block `.DPC` TOC/asset unpacker & `.sdx` parser queued)
+**Status:** 🔄 **In Progress — Steps 3A–3D Complete** (`_tools/scan_containers.py`, `_tools/extract_sample.py`, `_tools/asobo_lzss.py`, `_tools/dpc_inspect.py`, and `_tools/sdx_inspect.py` verified; StreamingPool/asset unpacker `_tools/dpc_unpack.py` & `.tsc`/`.sdx` decoders queued)
 
 ### Entry Criteria
 - Phase 2 complete with documented header/table structures in `FILE_FORMATS.md`. *(Satisfied.)*
@@ -79,10 +79,10 @@
    - **Step 3A (Completed):** `_tools/scan_containers.py` — bounded-memory, seek/chunk-based container structure, 24-byte table, sector-offset, and magic-marker scanner.
    - **Step 3B (Completed):** `_tools/extract_sample.py` — bounded read-only sample extractor (`<= 3` entries, `<= 1 MiB` each into `_extracted_samples/`) with Sector 0 bounds validation and Block 0 object walking.
    - **Step 3C (Completed):** `_tools/asobo_lzss.py` — verified Asobo Adaptive 30-Bit LZSS decompressor module (`100%` exact across `3,801` Block 0 entries in `LMENU.DPC`, `BIKE.DPC`, `QUAD.DPC`).
-   - **Step 3D+ (Queued):**
-     - `_tools/dpc_inspect.py` (or C/Python equivalent): read header, TOC/index, block metadata, and verify checksums/offsets without extracting.
-     - `_tools/dpc_unpack.py`: selective or full read-only extraction into `_extracted/` with path-traversal sanitization (`..` guards).
-     - `_tools/tsc_inspect` / `_tools/sdx_inspect` / `_tools/param_inspect`: parsers for configuration, text localization (`trtext/*.pc`), and audio/dialog containers.
+   - **Step 3D (Completed):** `_tools/dpc_inspect.py` & `_tools/sdx_inspect.py` — multi-block `.DPC` walker/cataloger (verified `15,930` LZSS objects across `LMENU`, `RTC/TELEPORT_HELICO`, `BIKE`, `USA1` + mapped StreamingPool header) and `.sdx` TOC validator (verified all `539` entries across `01..06.sdx`).
+   - **Step 3E+ (Queued):**
+     - `_tools/dpc_unpack.py`: selective read-only extraction (including StreamingPool resolution & texture/mesh inspection) into `_extracted/` with path-traversal sanitization (`..` guards).
+     - `_tools/tsc_inspect.py` / `_tools/sdx_unpack.py` / `_tools/shader_inspect.py`: parsers for configuration, text localization (`trtext/*.pc`), dialog `.sdx` audio export, and HLSL shader inventory for Adreno 650.
 3. **Validation & Verification:**
    - Run automated read-only verification tests against representative archives (`DATAS/`, `WORLD/`, `RTC/`) confirming offset bounds, decompression integrity, and zero writes to original game folders.
 4. **Target Hardware Alignment ([HARDWARE_TARGET.md](HARDWARE_TARGET.md)):**

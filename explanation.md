@@ -301,3 +301,37 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Proceed to **Phase 3 (Step 3D)**: extend read-only `.DPC` parsing beyond Block 0 (mapping Block 1+ offsets/contents in multi-block archives like `DATAS/BIKE.DPC` and `WORLD/USA1.DPC`), build `_tools/dpc_inspect.py` to catalog `class_crc` asset types (textures, meshes, materials) for Adreno 650 planning, and build `_tools/sdx_inspect.py` for `.sdx` audio TOCs.
+
+---
+
+## Entry #008 — `2026-12-10T09:17:17Z` | Phase 3 (Step 3D): Multi-Block `.DPC` Inspector & `.sdx` TOC Validator
+
+### 1. Requested
+- Proceed with Phase 3 (Step 3D) per `plan.md`: map Block 1+ offsets across multi-block `.DPC` archives, build `_tools/dpc_inspect.py` to verify all blocks and catalog `class_crc` asset types, and build `_tools/sdx_inspect.py` to validate `.sdx` audio TOCs.
+
+### 2. Commands & Actions Executed
+- **Probed multi-block `.DPC` offsets & StreamingPool headers (read-only):**
+  - Verified sequential `aligned_size` block chaining (`Block[i].offset = 0x800 + sum(prev.aligned_size)`) across `DATAS/BIKE.DPC`, `DATAS/QUAD.DPC`, `WORLD/USA1.DPC`, and `RTC/TELEPORT_HELICO.DPC`.
+  - Inspected post-block StreamingPool header at `0x6e000` (`BIKE.DPC`) and `0x3825800` (`USA1.DPC`).
+- **Created:**
+  - `_tools/dpc_inspect.py` — bounded-memory multi-block `.DPC` inspector, LZSS verifier, StreamingPool detector, and `class_crc` cataloger.
+  - `_tools/sdx_inspect.py` — read-only `.sdx` soundbank TOC validator and chunk header sampler.
+- **Executed:**
+  - `python3 _tools/dpc_inspect.py --verify-lzss --top-classes 10 DATAS/LMENU.DPC RTC/TELEPORT_HELICO.DPC DATAS/BIKE.DPC WORLD/USA1.DPC`
+  - `python3 _tools/sdx_inspect.py`
+- **Updated:**
+  - `FILE_FORMATS.md`, `plan.md`, and `explanation.md` (Entry #008).
+
+### 3. Key Technical Findings
+- **Multi-Block `.DPC` Verification (`0` failures across all 4 archives):**
+  - `DATAS/LMENU.DPC`: `1/1` blocks (`5/5` objs), `4/4` LZSS exact, `BlocksEnd == 0x1000`.
+  - `RTC/TELEPORT_HELICO.DPC`: `3/3` blocks (`675/675` objs, `0` LZSS), `BlocksEnd == 0x4a5800`.
+  - `DATAS/BIKE.DPC`: `2/2` blocks (`4,184/4,184` objs), `2,362/2,362` LZSS exact, `StreamingPool @ 0x006e000` (`314.34 MiB`, `buf=0x80000`, `sec=0x800`, `n_a=12544`, `n_b=1923`).
+  - `WORLD/USA1.DPC`: `5/5` blocks (`25,521/25,521` objs), `13,564/13,564` LZSS exact, `StreamingPool @ 0x3825800` (`629.57 MiB`, `buf=0x80000`, `sec=0x800`, `n_a=16044`, `n_b=6725`).
+- **`.sdx` Soundbank Verification (`MUSIC/DIALOG/01.sdx..06.sdx`):**
+  - All `539` TOC entries across all 6 files validated (`oob=0`, `100%` `2048`-byte offset aligned starting at `0x4000`).
+  - Observed magic `0x03eb` (`01..03.sdx`) and `0x03ea` (`04..06.sdx`), with sample rates encoded in `flags & 0xFFFF` (`0x0800ac44` = `44.1 kHz`, `0x08006d60` = `28 kHz`, `0x08005622` = `22.05 kHz`).
+- **Current Status:** Phase 3 Steps 3A–3D complete; zero original game files modified.
+
+### 4. Next Step (According to `plan.md`)
+- Proceed to **Phase 3 (Step 3E)**: decode the `.DPC` StreamingPool index layout (`n_a`, `n_b` tables) and `0x57b1f99e` / texture & mesh `class_crc` payloads (critical for Adreno 650 texture/geometry compatibility), and implement safe selective extraction in `_tools/dpc_unpack.py` alongside HLSL shader inventory (`shaders/*.vhl`/`*.phl`).

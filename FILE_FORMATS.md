@@ -2,7 +2,7 @@
 
 > **Documentation Standard:** Only directly observed byte offsets, magic bytes, file counts, and sizes are recorded as verified facts. Any hypotheses or external references not yet verified against workspace files must be explicitly labeled **Hypothesis / Unverified**.
 >
-> **Current Status:** **Phase 2 Complete** (all archive, media, script, shader, localization, config, and PE/DirectX headers documented) & **Phase 3 (Steps 3A–3C)** in progress (`_tools/asobo_lzss.py` verified 100% exact across 3,801 compressed `.DPC` Block 0 entries).
+> **Current Status:** **Phase 2 Complete** & **Phase 3 (Steps 3A–3D)** complete (`_tools/dpc_inspect.py` verified multi-block `.DPC` layout & 15,930 LZSS objects across `LMENU`, `RTC/TELEPORT_HELICO`, `BIKE`, and `USA1`; `_tools/sdx_inspect.py` verified all 6 `.sdx` soundbanks). Safe selective unpacker (`_tools/dpc_unpack.py`) & StreamingPool / `class_crc` asset decoder queued next.
 
 ---
 
@@ -121,7 +121,16 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
         - Top 30 bits (`bits 31..2`, MSB-first):
           - `0` -> 1-byte raw literal
           - `1` -> 2-byte back-reference `(b0, b1)`: `length = (b0 >> (8 - len_bits)) + 3`, `dist = (((b0 & ((1 << (8 - len_bits)) - 1)) << 8) | b1) + 1`.
-    - **Next `.DPC` Steps:** Walk Block 1+ / multi-block archives (`WORLD/USA1.DPC`, `DATAS/BIKE.DPC` Block 1) and catalog texture/mesh `class_crc` payloads for Adreno 650 compatibility planning.
+    - **Multi-Block Layout & Streaming Pool (`_tools/dpc_inspect.py`, Verified across `LMENU`, `RTC/TELEPORT_HELICO`, `BIKE`, `QUAD`, `USA1`):**
+      - Blocks `0..N-1` are packed **sequentially** starting at `0x0800`: `Block[i].offset = 0x0800 + sum_{j < i}(Block[j].aligned_size)` (with `Block[i].first_crc` matching Object 0's `object_crc` at `Block[i].offset + 0x14` in every inspected block).
+      - Verified totals (`0` failures):
+        - `DATAS/LMENU.DPC`: `1/1` blocks (`5/5` objects), `4/4` LZSS exact, `BlocksEnd == 0x1000` (no StreamingPool).
+        - `RTC/TELEPORT_HELICO.DPC`: `3/3` blocks (`675/675` objects, `0` LZSS), `BlocksEnd == 0x4a5800` (no StreamingPool; `0x329ecce8` and `0x57b1f99e` payloads stored inline).
+        - `DATAS/BIKE.DPC`: `2/2` blocks (`4,184/4,184` objects), **`2,362/2,362` LZSS exact**, `StreamingPool @ 0x006e000` (`329,613,312` B / `314.34 MiB`).
+        - `WORLD/USA1.DPC`: `5/5` blocks (`25,521/25,521` objects), **`13,564/13,564` LZSS exact**, `StreamingPool @ 0x3825800` (`660,154,368` B / `629.57 MiB`).
+      - **Streaming Pool Header (`0x0800 + header[0x110]`):** When `BlocksEnd < file_size`, the remaining archive region starts with a 16-byte header `(u32 buf_size = 0x80000 [512 KiB], u32 sector_size = 0x800, u32 n_a, u32 n_b)` (`n_a=12544, n_b=1923` in `BIKE.DPC`; `n_a=16044, n_b=6725` in `USA1.DPC`), followed by index arrays and 16-byte sector-range descriptors (`0x1deb9..0x1df01`, etc.) referencing the streamed bulk asset payloads.
+      - **Observed Major `class_crc` Types:** `0x57b1f99e` (bulk/texture/mesh metadata stubs in `BIKE.DPC` [`link=32B` × 959], inline payloads up to `31.01 MiB` dec in `USA1.DPC`), `0xe53ac75f` (`17.90 MiB` inline in `USA1.DPC`), `0x86b29c80` (`9.97 MiB` dec in `USA1.DPC`), `0x329ecce8` (`3.28 MiB` inline in `RTC`), `0x8362982b` (`172 B` material/color structs), `0x85d02528`, `0x52b12eb5` (node transforms), `0x52f79f96` (`V:LINK` / `V:WHEEL` / `RTC` descriptors), `0xd73b85ec`, `0xe48c96a6`, `0x73dc6a13`.
+    - **Next `.DPC` Steps:** Decode the StreamingPool index table (`n_a`, `n_b`) and inspect `0x57b1f99e` / texture & mesh object headers for Adreno 650 format mapping.
 
 ### 2.2 `.bik` Video Containers (`VIDEOS/720P/`)
 - **Status:** `Verified (Phase 2)`
@@ -135,10 +144,12 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
 - **Observed Count / Size:** `.wav`: 13 files (459.72 MiB); `.sdx`: 6 files (50.58 MiB)
 - **`.wav` Header Layout (`MUSIC/freeride.wav`, `MUSIC/freerideV7marker.wav`):**
   - Standard uncompressed **RIFF/WAVE PCM** (`fmt ` size `16`, audio format `1` = PCM, `2` channels, `32000` Hz (`0x7d00`), `16` bits/sample, `data` chunk at `0x24`).
-- **`.sdx` Header Layout (`MUSIC/DIALOG/03.sdx`, `MUSIC/DIALOG/02.sdx`):**
-  - `0x00..0x03`: `0x000003eb` (`1003`, bank magic/version).
-  - `0x04..0x07`: Entry count (`0x010c` = `268` in `03.sdx`; `0x0104` = `260` in `02.sdx`), `0x08..0x0F` zero-filled.
-  - `0x10+`: Array of 16-byte TOC records `(u32 id_crc, u32 flags_or_rate = 0x08006d60, u32 offset, u32 size)`, with audio payloads starting at `0x4000` and aligned to `2048`-byte boundaries (`0x4000 + 0x2315c -> 0x27800`).
+- **`.sdx` Header Layout (`_tools/sdx_inspect.py` across `MUSIC/DIALOG/01.sdx..06.sdx`):**
+  - `0x00..0x03`: Magic/version (`0x03eb` [`1003`] in `01..03.sdx`; `0x03ea` [`1002`] in `04..06.sdx`).
+  - `0x04..0x07`: Entry count (`8`, `260`, `268` in `01..03.sdx`; `1` in `04..06.sdx`); `0x08..0x0F` zero-filled.
+  - `0x10+`: Array of 16-byte TOC records `(u32 id_crc, u32 flags, u32 offset, u32 size)`:
+    - All `539` entries across all 6 files have `offset >= 0x4000`, `offset % 2048 == 0`, and `0` out-of-bounds entries.
+    - `flags` encodes sample rate in the low 16 bits and `0x08` in the high byte: `0x0800ac44` (`44,100 Hz` in `01.sdx`), `0x08006d60` (`28,000 Hz` in `02..03.sdx`), `0x08005622` (`22,050 Hz` in `04..06.sdx`). Chunk audio encoding (`8`-bit PCM vs ADPCM) remains to be verified in Step 3E.
 
 ### 2.4 `.tsc` Script/Resource Files
 - **Status:** `Verified (Phase 2)`
