@@ -567,3 +567,30 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Proceed to **Phase 4 (Milestone 4C — `gameplay`)**: world/vehicle `.DPC` streaming (`WORLD/USA1.DPC`, `DATAS/*.DPC` StreamingPool blocks), 3D scene/shader pass mapping (`vh_3d`/`ph_3d`), original-asset vehicle parameter/physics loading (`Param/VehiclesParam.tsc` `VehiclePP 0..678` + `clone.tsc` with faithful timestep/delta-time handling), `DINPUT8`/`XINPUT1_3` input shims, and sustained ARM64 thermal/memory benchmarking.
+
+
+---
+
+## Entry #016 — `2026-12-10T10:21:00Z` | Local Git Identity & Personal GitHub SSH Key Setup (Awaiting `<REPO_NAME>`)
+
+### 1. Requested
+- Configure Git `user.name` (`Grey-007`) and `user.email` (`rudra8th@gmail.com`) and verify with `git config --global --list`.
+- Ensure `~/.ssh` exists (`700`), generate a personal `ed25519` SSH key at `~/.ssh/id_ed25519` (without modifying `/etc/ssh/ssh_host_*`), start `ssh-agent`, add `~/.ssh/id_ed25519`, and print `~/.ssh/id_ed25519.pub`.
+- Inspect repository path and `git remote -v`, configure `origin` to `git@github.com:<GITHUB_USERNAME>/<REPO_NAME>.git` (without running `git push`), and record in `explanation.md`.
+
+### 2. Commands & Actions Executed
+- Checked repository path (`/data/data/com.termux/files/home/fuel_workspace/FUEL_work`) and `git remote -v` (currently empty; no `origin` configured).
+- Set global Git identity and unset repo-local placeholder override (`FUEL RE Workspace <fuel-re@local>`):
+  - `git config --global user.name "Grey-007"`
+  - `git config --global user.email "rudra8th@gmail.com"`
+  - `git config --local --unset user.name && git config --local --unset user.email`
+- Prepared `~/.ssh` and `~/.ssh/agent` (`chmod 700`) without touching `/etc/ssh/ssh_host_*`, generated `~/.ssh/id_ed25519` (`ED25519`), started `ssh-agent` (`pid 19692`), added key (`ssh-add ~/.ssh/id_ed25519`), and printed `~/.ssh/id_ed25519.pub`.
+- Updated `explanation.md` (Entry #016) and committed cleanly with the new Git identity.
+
+### 3. Key Findings & Current Status
+- `git config --global --list` reports `user.name=Grey-007` and `user.email=rudra8th@gmail.com`.
+- Personal SSH key generated: `SHA256:oLBHPe98UVGbJ6rW6XtUmBGQge7pKQH+19RjPpZKONA rudra8th@gmail.com`.
+- `git remote -v` has no `origin` set yet; awaiting user confirmation of `<REPO_NAME>` on GitHub before running `git remote add origin git@github.com:Grey-007/<REPO_NAME>.git` (and no `git push` until user confirms SSH key upload).
+
+### 4. Next Step
+- Set `origin` once user specifies `<REPO_NAME>`, test SSH authentication when confirmed, and resume **Phase 4 Milestone 4C (`gameplay`)** per `plan.md`.
