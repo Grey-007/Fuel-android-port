@@ -1,6 +1,7 @@
 #include "fuel_android.h"
 
 #include <android/input.h>
+#include <android/keycodes.h>
 #include <android/log.h>
 #include <android/native_window.h>
 #include <android_native_app_glue.h>
@@ -38,9 +39,41 @@ Java_io_github_grey007_fuel_FuelNativeActivity_nativeOnAssetRootSelected(
 
 static int32_t handle_input(struct android_app *app, AInputEvent *event) {
     AndroidHostState *host = (AndroidHostState *)app->userData;
-    if (!host || AInputEvent_getType(event) != AINPUT_EVENT_TYPE_MOTION) {
+    if (!host) {
         return 0;
     }
+
+    int32_t ev_type = AInputEvent_getType(event);
+    if (ev_type == AINPUT_EVENT_TYPE_KEY) {
+        int32_t act = AKeyEvent_getAction(event);
+        int32_t code = AKeyEvent_getKeyCode(event);
+        bool down = (act == AKEY_EVENT_ACTION_DOWN);
+        fuel_android_apply_keycode(&host->runtime.dinput, &host->runtime.xinput, code, down);
+        return (code == AKEYCODE_BACK) ? 0 : 1;
+    }
+
+    if (ev_type != AINPUT_EVENT_TYPE_MOTION) {
+        return 0;
+    }
+
+    int32_t source = AInputEvent_getSource(event);
+    if ((source & AINPUT_SOURCE_JOYSTICK) == AINPUT_SOURCE_JOYSTICK
+        || (source & AINPUT_SOURCE_GAMEPAD) == AINPUT_SOURCE_GAMEPAD) {
+        float axis_x = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_X, 0u);
+        float rt1 = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_RTRIGGER, 0u);
+        float rt2 = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_GAS, 0u);
+        float lt1 = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_LTRIGGER, 0u);
+        float lt2 = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_BRAKE, 0u);
+        fuel_android_apply_gamepad_axes(
+            &host->runtime.xinput,
+            0u,
+            axis_x,
+            rt1 > rt2 ? rt1 : rt2,
+            lt1 > lt2 ? lt1 : lt2
+        );
+        return 1;
+    }
+
     int32_t action = AMotionEvent_getAction(event) & AMOTION_EVENT_ACTION_MASK;
     if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL) {
         host->touch_count = 0u;

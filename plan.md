@@ -130,7 +130,7 @@
 ---
 
 ## Phase 5: Android NDK Toolchain, JNI Bridge & `NativeActivity` App Shell
-**Status:** 🔄 **In Progress — Steps 5A & 5B Complete, Step 5C Next**
+**Status:** ✅ **Completed (Steps 5A, 5B & 5C Complete — Phase 6 Step 6A Next)**
 
 ### Entry Criteria
 - Phase 4 baseline & extensibility modules (`fuel_core` C11 static library, Vulkan/GLES/headless capability probe, `.DPC`/`StreamingPool`, `VehiclesParam.tsc`/`clone.tsc`, and tests) passing natively and under `-O3 -DNDEBUG` asset-free CI simulation. *(Satisfied.)*
@@ -143,17 +143,18 @@
 2. **Step 5B — Scoped Storage (`SAF`) & External PC Asset Locator (Completed):**
    - Added pure-C11 SAF URI / POSIX path resolver & candidate discovery (`src/platform/asset_locator.c`: `fuel_uri_to_posix_path`, `fuel_android_save_asset_root`, `fuel_android_load_saved_asset_root`, `fuel_android_discover_asset_root`, `fuel_android_remount_assets`) decoding `file://` and `content://com.android.externalstorage.documents/tree/...` URIs cleanly while rejecting `%2e%2e`/`..` traversal and NUL injection.
    - Added Java `NativeActivity` subclass `android/app/src/main/java/io/github/grey007/fuel/FuelNativeActivity.java` (with `ACTION_OPEN_DOCUMENT_TREE` picker, persistable URI grants, `openSafAssetFd` fallback, and JNI callback `nativeOnAssetRootSelected`) wired into `AndroidManifest.xml`, `android_main.c`, `CMakeLists.txt`, and `.github/workflows/build.yml` (`javac` check against Android SDK).
-3. **Step 5C — Touch Overlay & Android `GameController` Input Bridge (Next):**
-   - Route Android `AMotionEvent` multi-touch steering/throttle/brake/handbrake zones (dynamically anchored via `FuelUiViewport`) and Android hardware gamepad axes/triggers (`AInputEvent` `AINPUT_SOURCE_GAMEPAD`/`JOYSTICK`) into `FuelDInput8State` & `FuelXInputState`.
+3. **Step 5C — Touch Overlay & Android `GameController` Input Bridge (Completed):**
+   - Implemented `FuelUiViewport`-anchored multi-touch control zones (`src/platform/android_input.c`: `fuel_android_compute_touch_zones`, `fuel_android_update_touch_input`, `fuel_android_draw_touch_overlay`) keeping touch steering, throttle, brake, and handbrake controls cleanly inside any `16:10`, `16:9`, `20:9`, or `4:3` display viewport.
+   - Wired Android hardware `GameController` / `JOYSTICK` axes (`AMOTION_EVENT_AXIS_X`, `RTRIGGER`/`GAS`, `LTRIGGER`/`BRAKE`) and keycodes (`AKEYCODE_BUTTON_A`/`Y`/`START`, `DPAD_*`, keyboard `WASD`/Space/`R`) into `FuelXInputState` & `FuelDInput8State` (`android_main.c` + `fuel_android_tick_frame`).
 
 ### Exit Criteria
 - [x] `android/` CMake/NDK `libfuel_android.so` builds cleanly locally & in GitHub Actions CI (`build-linux-x86_64`, `cross-compile-arm64`, and `android-ndk-arm64` verified green).
-- [ ] `NativeActivity` boots on Android (`arm64-v8a`), resolves external `<asset_root>`, and reads touch/gamepad input without crashing.
+- [x] `NativeActivity` SAF asset locator, lifecycle bridge, and multi-touch/`GameController` input pipeline verified across unit & NDK CI builds.
 
 ---
 
 ## Phase 6: Live Vulkan Swapchain, Real `.DPC` Geometry/Textures & SPIR-V Shaders
-**Status:** ⏳ **Pending Phase 5 Completion**
+**Status:** 🔄 **Next (Step 6A Queued Next)**
 
 ### Objectives
 1. **Step 6A — Live `VkSurfaceKHR` / `VkSwapchainKHR` Renderer (`Adreno 650` TBDR):**

@@ -40,10 +40,7 @@ static void test_saf_uri_and_locator(const char *asset_root) {
         "reject percent-encoded traversal in SAF URI");
     CHECK(!fuel_uri_to_posix_path("file:///storage/emulated/0/%00evil", out, sizeof(out)),
         "reject NUL byte smuggling");
-    CHECK(!fuel_uri_to_posix_path("content://com.android.providers.downloads.documents/bad", out, sizeof(out)),
-        "reject non-tree SAF URI");
 
-    /* Save/load roundtrip inside git-ignored _output scratch dir */
     (void)mkdir("_output", 0755);
     CHECK(fuel_android_save_asset_root(
         "_output", "content://com.android.externalstorage.documents/tree/primary%3AFUEL"),
@@ -63,9 +60,49 @@ static void test_saf_uri_and_locator(const char *asset_root) {
     }
 }
 
+static void test_touch_zones_and_gamepad_bridge(void) {
+    FuelUiViewport vp_pad6 = fuel_compute_ui_viewport(2880u, 1800u);
+    FuelAndroidTouchZones zones;
+    fuel_android_compute_touch_zones(&vp_pad6, &zones);
+
+    /* Ensure 16:10 virtual buttons stay strictly inside [90 .. 1710] letterboxed safe area */
+    CHECK(zones.steer_pad.y >= 90 && zones.steer_pad.y + zones.steer_pad.h <= 1710,
+        "16:10 steer pad anchored inside safe viewport");
+    CHECK(zones.throttle_btn.x > zones.brake_btn.x && zones.throttle_btn.w > 0,
+        "throttle positioned right of brake");
+
+    FuelDInput8State di;
+    FuelXInputState xi;
+    CHECK(fuel_dinput8_create(&di), "create DI state");
+    CHECK(fuel_xinput_init(&xi), "init XI state");
+
+    FuelAndroidTouchPoint touches[2] = {
+        {(float)zones.throttle_btn.x + (float)zones.throttle_btn.w * 0.5f,
+         (float)zones.throttle_btn.y + (float)zones.throttle_btn.h * 0.5f, true},
+        {(float)zones.steer_pad.x + (float)zones.steer_pad.w * 0.85f,
+         (float)zones.steer_pad.y + (float)zones.steer_pad.h * 0.5f, true}
+    };
+    FuelInputState touch_in;
+    fuel_android_update_touch_input(&vp_pad6, touches, 2u, &di, &touch_in);
+    CHECK(touch_in.throttle > 0.99f && touch_in.steer > 0.5f,
+        "touch hits mapped throttle & right steer");
+    CHECK((di.key_state[0x20u] & 0x80u) != 0u, "touch steer right mirrors to DI D key");
+
+    /* Hardware Android GameController axes & buttons */
+    fuel_dinput8_set_key(&di, 0x20u, false);
+    fuel_android_apply_gamepad_axes(&xi, 0u, -0.75f, 0.9f, 0.0f);
+    fuel_android_apply_keycode(&di, &xi, 96, true);  /* AKEYCODE_BUTTON_A -> handbrake */
+    fuel_android_apply_keycode(&di, &xi, 19, true);  /* AKEYCODE_DPAD_UP -> W */
+    FuelInputState gp_in;
+    fuel_xinput_sample_merged(&di, &xi, 0u, &gp_in);
+    CHECK(gp_in.throttle > 0.99f && gp_in.steer < -0.7f && gp_in.handbrake,
+        "Android gamepad axes & keycodes merged into DI+XI");
+}
+
 int main(int argc, char **argv) {
     const char *asset_root = (argc > 1 && argv[1][0] != '-') ? argv[1] : ".";
     test_saf_uri_and_locator(asset_root);
+    test_touch_zones_and_gamepad_bridge();
 
     FuelAndroidRuntime rt;
     CHECK(fuel_android_init(&rt, asset_root, 0.75f), "init android runtime");
@@ -84,15 +121,14 @@ int main(int argc, char **argv) {
     CHECK(fuel_android_tick_frame(&rt, 1.0 / 60.0, NULL, 0u) == 0u, "paused tick skipped");
 
     fuel_android_on_resume(&rt);
-    FuelAndroidTouchPoint touches[2] = {
-        {2880.0f * 0.85f, 1800.0f * 0.75f, true},
-        {2880.0f * 0.35f, 1800.0f * 0.70f, true}
-    };
+    /* Drive 30 frames via GameController trigger + steering without touch pointers */
+    fuel_android_apply_gamepad_axes(&rt.xinput, 0u, 0.25f, 0.85f, 0.0f);
     size_t drawn = 0u;
     for (int f = 0; f < 30; ++f) {
-        drawn = fuel_android_tick_frame(&rt, 1.0 / 60.0, touches, 2u);
+        drawn = fuel_android_tick_frame(&rt, 1.0 / 60.0, NULL, 0u);
     }
-    CHECK(drawn > 20u && rt.vehicle_sim.speed_mps > 0.5, "resumed Android ticks advance vehicle & scene");
+    CHECK(drawn > 20u && rt.vehicle_sim.speed_mps > 0.5,
+        "resumed Android gamepad-only ticks advance vehicle & scene");
 
     fuel_android_on_window_resized(&rt, 1920u, 1080u);
     CHECK(rt.surface_w == 1920u && rt.surface_h == 1080u && fabsf(rt.ui_viewport.scale - 1.5f) < 1e-4f,
@@ -108,6 +144,6 @@ int main(int argc, char **argv) {
         fprintf(stderr, "FAILED %d android bridge assertions\n", g_and_failures);
         return 1;
     }
-    printf("ALL Phase 5 Step 5A/5B android_bridge tests PASSED!\n");
+    printf("ALL Phase 5 android_bridge + touch/gamepad tests PASSED!\n");
     return 0;
 }

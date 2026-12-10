@@ -14,6 +14,8 @@ bool fuel_android_init(
     rt->lifecycle = FUEL_ANDROID_STATE_CREATED;
     rt->res_scale = (res_scale >= 0.25f && res_scale <= 1.0f) ? res_scale : 0.75f;
 
+    (void)fuel_dinput8_create(&rt->dinput);
+    (void)fuel_xinput_init(&rt->xinput);
     fuel_sim_clock_init(&rt->sim_clock, 60.0, rt->res_scale);
     fuel_vehicle_sim_init(&rt->vehicle_sim, NULL);
 
@@ -42,6 +44,7 @@ void fuel_android_on_window_created(
     rt->surface_w = rt->gfx.screen_w;
     rt->surface_h = rt->gfx.screen_h;
     rt->ui_viewport = fuel_compute_ui_viewport(rt->surface_w, rt->surface_h);
+    fuel_android_compute_touch_zones(&rt->ui_viewport, &rt->touch_zones);
 }
 
 void fuel_android_on_window_resized(
@@ -86,45 +89,6 @@ void fuel_android_on_resume(FuelAndroidRuntime *rt) {
     rt->lifecycle = FUEL_ANDROID_STATE_RESUMED;
 }
 
-void fuel_android_map_touch_to_input(
-    uint32_t screen_w,
-    uint32_t screen_h,
-    const FuelAndroidTouchPoint *touches,
-    size_t touch_count,
-    FuelInputState *out_input
-) {
-    if (!out_input) {
-        return;
-    }
-    memset(out_input, 0, sizeof(*out_input));
-    if (!touches || touch_count == 0u || screen_w == 0u || screen_h == 0u) {
-        return;
-    }
-
-    float w = (float)screen_w;
-    float h = (float)screen_h;
-    for (size_t i = 0u; i < touch_count; ++i) {
-        if (!touches[i].active) {
-            continue;
-        }
-        float nx = touches[i].x / w;
-        float ny = touches[i].y / h;
-        if (nx < 0.45f) {
-            /* Left touch steering pad centered at x = 0.225 * width */
-            float steer = (nx - 0.225f) / 0.18f;
-            if (steer < -1.0f) steer = -1.0f;
-            if (steer > 1.0f) steer = 1.0f;
-            out_input->steer = steer;
-        } else if (nx >= 0.72f && ny >= 0.45f) {
-            out_input->throttle = 1.0f;
-        } else if (nx >= 0.50f && nx < 0.72f && ny >= 0.45f) {
-            out_input->brake = 1.0f;
-        } else if (nx >= 0.72f && ny < 0.35f) {
-            out_input->handbrake = true;
-        }
-    }
-}
-
 size_t fuel_android_tick_frame(
     FuelAndroidRuntime *rt,
     double frame_dt,
@@ -134,16 +98,31 @@ size_t fuel_android_tick_frame(
     if (!rt || rt->lifecycle != FUEL_ANDROID_STATE_RESUMED || !rt->has_window) {
         return 0u;
     }
-    FuelInputState input;
-    fuel_android_map_touch_to_input(rt->surface_w, rt->surface_h, touches, touch_count, &input);
-    (void)fuel_sim_step_vehicle(&rt->sim_clock, frame_dt, &input, &rt->vehicle_sim);
-    return fuel_scene_render_3d_preview(&rt->gfx, &rt->vehicle_sim, rt->res_scale, NULL);
+
+    FuelInputState hw_input;
+    FuelInputState touch_input;
+    FuelInputState merged;
+    fuel_xinput_sample_merged(&rt->dinput, &rt->xinput, 0u, &hw_input);
+    fuel_android_update_touch_input(&rt->ui_viewport, touches, touch_count, NULL, &touch_input);
+
+    merged.throttle = hw_input.throttle > touch_input.throttle ? hw_input.throttle : touch_input.throttle;
+    merged.brake = hw_input.brake > touch_input.brake ? hw_input.brake : touch_input.brake;
+    merged.steer = (hw_input.steer < -0.05f || hw_input.steer > 0.05f) ? hw_input.steer : touch_input.steer;
+    merged.handbrake = hw_input.handbrake || touch_input.handbrake;
+    merged.reset_vehicle = hw_input.reset_vehicle;
+    merged.paused = hw_input.paused;
+
+    (void)fuel_sim_step_vehicle(&rt->sim_clock, frame_dt, &merged, &rt->vehicle_sim);
+    size_t drawn = fuel_scene_render_3d_preview(&rt->gfx, &rt->vehicle_sim, rt->res_scale, NULL);
+    fuel_android_draw_touch_overlay(&rt->gfx, &rt->touch_zones, &merged);
+    return drawn;
 }
 
 void fuel_android_shutdown(FuelAndroidRuntime *rt) {
     if (!rt) {
         return;
     }
+    fuel_dinput8_release(&rt->dinput);
     fuel_android_on_window_destroyed(rt);
     memset(rt, 0, sizeof(*rt));
 }

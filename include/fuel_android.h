@@ -24,6 +24,20 @@ typedef struct FuelAndroidTouchPoint {
     bool active;
 } FuelAndroidTouchPoint;
 
+typedef struct FuelAndroidRect {
+    int32_t x;
+    int32_t y;
+    int32_t w;
+    int32_t h;
+} FuelAndroidRect;
+
+typedef struct FuelAndroidTouchZones {
+    FuelAndroidRect steer_pad;
+    FuelAndroidRect throttle_btn;
+    FuelAndroidRect brake_btn;
+    FuelAndroidRect handbrake_btn;
+} FuelAndroidTouchZones;
+
 typedef struct FuelAndroidRuntime {
     FuelAndroidLifecycleState lifecycle;
     bool has_window;
@@ -33,6 +47,9 @@ typedef struct FuelAndroidRuntime {
     FuelUiViewport ui_viewport;
     char asset_root[512];
     bool assets_mounted;
+    FuelDInput8State dinput;
+    FuelXInputState xinput;
+    FuelAndroidTouchZones touch_zones;
     FuelGfxContext gfx;
     FuelSimClock sim_clock;
     FuelVehicleSimState vehicle_sim;
@@ -62,12 +79,47 @@ void fuel_android_on_window_destroyed(FuelAndroidRuntime *rt);
 void fuel_android_on_pause(FuelAndroidRuntime *rt);
 void fuel_android_on_resume(FuelAndroidRuntime *rt);
 
+/* Step 5C: FuelUiViewport-anchored Touch Overlay & GameController bridge */
+void fuel_android_compute_touch_zones(
+    const FuelUiViewport *vp,
+    FuelAndroidTouchZones *out_zones
+);
+
+void fuel_android_update_touch_input(
+    const FuelUiViewport *vp,
+    const FuelAndroidTouchPoint *touches,
+    size_t touch_count,
+    FuelDInput8State *di,
+    FuelInputState *out_touch_input
+);
+
 void fuel_android_map_touch_to_input(
     uint32_t screen_w,
     uint32_t screen_h,
     const FuelAndroidTouchPoint *touches,
     size_t touch_count,
     FuelInputState *out_input
+);
+
+void fuel_android_apply_gamepad_axes(
+    FuelXInputState *xi,
+    uint32_t user_idx,
+    float axis_x,
+    float rtrigger,
+    float ltrigger
+);
+
+void fuel_android_apply_keycode(
+    FuelDInput8State *di,
+    FuelXInputState *xi,
+    int32_t android_keycode,
+    bool down
+);
+
+void fuel_android_draw_touch_overlay(
+    FuelGfxContext *ctx,
+    const FuelAndroidTouchZones *zones,
+    const FuelInputState *active_input
 );
 
 size_t fuel_android_tick_frame(

@@ -793,3 +793,31 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Proceed to **Phase 5 — Step 5C (`Touch Overlay & Android GameController Input Bridge`)** once CI confirms green.
+
+
+---
+
+## Entry #024 — `2026-12-10T16:04:38Z` | Phase 5 Complete (Step 5C — Touch Overlay & Android `GameController` Input Bridge)
+
+### 1. Requested
+- Proceed strictly per `plan.md` to execute **Phase 5 — Step 5C (`Touch Overlay & Android GameController Input Bridge`)**.
+
+### 2. Commands & Actions Executed
+- **Inspected Android NDK `<android/input.h>` & `<android/keycodes.h>`:**
+  - Verified `AINPUT_SOURCE_GAMEPAD`, `AINPUT_SOURCE_JOYSTICK`, `AMOTION_EVENT_AXIS_X`/`RTRIGGER`/`GAS`/`LTRIGGER`/`BRAKE`, `AMotionEvent_getAxisValue`, `AKeyEvent_getKeyCode`, and `AKEYCODE_BUTTON_A`/`B`/`Y`/`START`.
+- **Created:**
+  - `src/platform/android_input.c` — `FuelUiViewport`-anchored multi-touch overlay control zones (`fuel_android_compute_touch_zones`, `fuel_android_update_touch_input`, `fuel_android_draw_touch_overlay`), Android `GameController` axis mapper (`fuel_android_apply_gamepad_axes`), and keycode router (`fuel_android_apply_keycode` covering gamepad buttons, D-pad, and hardware keyboard `WASD`/Space/`R`).
+- **Updated:**
+  - `include/fuel_android.h` & `src/platform/android_bridge.c` — embedded `FuelDInput8State`, `FuelXInputState`, and `FuelAndroidTouchZones` in `FuelAndroidRuntime`, merging hardware gamepad/keyboard + touch inputs cleanly per frame.
+  - `android/app/src/main/cpp/android_main.c` — routed `AINPUT_EVENT_TYPE_KEY` and `AINPUT_SOURCE_JOYSTICK`/`GAMEPAD` motion axes in `handle_input` alongside touchscreen multi-touch pointers.
+  - `CMakeLists.txt` (added `src/platform/android_input.c`), `tests/test_android_bridge.c` (added `16:10` safe-area touch zone bounds, touch-hit, `GameController` axis/keycode, and gamepad-only frame tick assertions), `plan.md` (marked Phase 5 Complete & Phase 6 Step 6A next), and `explanation.md` (Entry #024).
+- **Verified locally (`clang 21.1.8` `-std=c11 -Wall -Wextra -Werror -pedantic -O3 -DNDEBUG`):**
+  - Compiled `android_main.c` cleanly against Termux Android API 24 headers (`<android/*.h>`).
+  - Ran `./build/test_fuel_android_bridge build/empty_ci` and `./build/test_fuel_android_bridge .` (both passed).
+
+### 3. Key Findings & Current Status
+- Touch controls scale dynamically inside `FuelUiViewport` (`90..1710` on `2880×1800` `16:10` and edge-to-edge on `16:9`) without hardcoded pixel positions.
+- **Current Status:** Phase 5 (`Steps 5A, 5B, 5C`) Complete; pushing to confirm GitHub Actions CI green across all 3 jobs.
+
+### 4. Next Step (According to `plan.md`)
+- Proceed to **Phase 6 — Step 6A (`Live VkSurfaceKHR / VkSwapchainKHR Renderer` with Adreno 650 TBDR tuning)** once CI confirms green.
