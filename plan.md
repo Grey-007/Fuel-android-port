@@ -98,7 +98,7 @@
 ---
 
 ## Phase 4: Modular Prototype & Integration Architecture (Android ARM64)
-**Status:** 🔄 **In Progress — Milestone 4A (`entrypoint`) Complete** (`ARCHITECTURE.md`, `include/fuel_core.h`, `src/`, `tests/test_core.c`, `CMakeLists.txt`, and `.github/workflows/build.yml` built & verified natively on ARM64; Milestone 4B `menu` queued next)
+**Status:** 🔄 **In Progress — Milestones 4A (`entrypoint`) & 4B (`menu`) Complete** (`fuel_menu_harness`, capability-driven D3D9 → Vulkan/GLES/headless graphics context, BC1 decoder, `LMENU.DPC` + `GameTsc/Interface/` + `shaders/base.{vhl,phl}` bring-up, and `binkw32`/`DSOUND`/`xlive` stubs built & verified natively on ARM64; Milestone 4C `gameplay` queued next)
 
 ### Entry Criteria
 - Phase 3 tools verified and reliable across target archive formats. *(Satisfied.)*
@@ -114,12 +114,13 @@
    - Enable compiler/object caching (`ccache` / `build/` cache dirs, ignored in `.gitignore`) for fast iterative builds, and structure ARM64 native build pipelines so heavy C/C++ or recompilation builds can be offloaded to **CI / GitHub Actions** when tablet RAM/thermals are constrained.
 4. **Incremental Integration Milestones (`entrypoint -> menu -> gameplay`):**
    - **Milestone 4A — `entrypoint` (Completed):** Minimal startup, CRT/Win32 initialization, portable case-insensitive archive mount/file-I/O hooks, native C11 `.DPC` + Asobo LZSS reader, portable UI viewport scaler, `CMakeLists.txt` (`ccache`), and GitHub Actions CI offload (`.github/workflows/build.yml`); verified natively on `aarch64` Android (`test_fuel_core` & `fuel_entrypoint` passing in `6 ms`).
-   - **Milestone 4B — `menu` (Next):** Graphics backend context (D3D9 → Vulkan / GLES capability-driven) + portable aspect-ratio surface bring-up, input/UI (`LMENU.DPC`, `GameTsc/Interface/`), and audio/video stubs (`binkw32`/`DSOUND`/`xlive`); fix blockers incrementally.
-   - **Milestone 4C — `gameplay`:** World/vehicle archive streaming (`WORLD/USA1.DPC`, `DATAS/*.DPC`), shader/render pipeline, original-asset vehicle loading (`Param/VehiclesParam.tsc` `VehiclePP 0..678` + `clone.tsc` preserved as-is, ensuring accurate timestep/delta-time handling so physics/suspension fidelity is not skewed), and sustained thermal/memory tuning (benchmarked on Xiaomi Pad 6, portable across devices).
+   - **Milestone 4B — `menu` (Completed):** Capability-driven D3D9 → Vulkan / GLES graphics context (`include/fuel_gfx.h`, `src/gfx/gfx_context.c`) with headless RGBA8 fallback + software BC1 (`DXT1`) decoder, portable `1280×720` virtual-canvas scaler (`src/core/tsc_menu.c`, `src/core/shader_loader.c`, `src/core/dpc_objects.c`) wired to `shaders/base.vhl`/`base.phl`, `DATAS/LMENU.DPC`, and `GameTsc/Interface/*.tsc`, plus minimal `binkw32`/`DSOUND`/`xlive` stubs (`src/shim/win32_menu_stubs.c`); verified natively on `aarch64` (`test_fuel_menu`, `fuel_menu_harness` at `2880×1800` headless & `1920×1080` `vulkan` auto-probe).
+   - **Milestone 4C — `gameplay` (Next):** World/vehicle archive streaming (`WORLD/USA1.DPC`, `DATAS/*.DPC`), shader/render pipeline, original-asset vehicle loading (`Param/VehiclesParam.tsc` `VehiclePP 0..678` + `clone.tsc` preserved as-is, ensuring accurate timestep/delta-time handling so physics/suspension fidelity is not skewed), and sustained thermal/memory tuning (benchmarked on Xiaomi Pad 6, portable across devices).
    - **Milestone 4D (Post-Baseline Extensibility — Deferred):** Custom 3D model/mesh/texture replacement (`0x329ecce8` / `0x52f79f96` rig links / `0x57b1f99e`) and custom vehicle handling overrides (`VehiclePP 0..678`), enabled cleanly via non-hardcoded slot/override tables once Milestones 4A–4C render original assets reliably.
 5. **Document Architecture & Benchmarks:**
    - Memory footprint, throughput on Termux ARM64, and clean API documentation.
 
 ### Exit Criteria
 - [x] Clean modular library + Milestone 4A `entrypoint` prototype verified on Android ARM64.
-- [ ] Milestone 4B–4C runtime bring-up, benchmarks, and final `explanation.md` entry committed.
+- [x] Milestone 4B `menu` graphics context abstraction, HLSL/DPC/Interface menu harness, and `binkw32`/`DSOUND`/`xlive` stubs verified on Android ARM64.
+- [ ] Milestone 4C `gameplay` runtime bring-up, benchmarks, and final `explanation.md` entry committed.

@@ -525,3 +525,45 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Proceed to **Phase 4 (Milestone 4B — `menu`)**: implement the portable D3D9 → Vulkan / GLES graphics context abstraction + `1280×720` menu UI/shader test harness (`shaders/base.vhl`/`base.phl`, `DATAS/LMENU.DPC`, `GameTsc/Interface/`), `binkw32` / `DSOUND` / `xlive` Milestone 4B stubs, and benchmark on Xiaomi Pad 6 (`2880×1800` `16:10`) + CI.
+
+
+---
+
+## Entry #015 — `2026-12-10T10:10:14Z` | Phase 4 (Milestone 4B — `menu`): Portable D3D9 → Vulkan/GLES Context, Menu/Shader Harness & Media/Live Stubs
+
+### 1. Requested
+- Execute **Phase 4 (Milestone 4B — `menu`)** strictly per `plan.md`, `ARCHITECTURE.md`, and `HARDWARE_TARGET.md`, keeping original game files untouched and preserving broad-device portability with Xiaomi Pad 6 (`2880×1800` `16:10`, Adreno 650) as primary test reference:
+  1. Implement a capability-driven Direct3D 9 → Vulkan / GLES graphics context abstraction with a deterministic headless/offscreen fallback mode.
+  2. Build a `1280×720` virtual-canvas menu UI/shader test harness wired read-only to `shaders/base.vhl` / `shaders/base.phl`, `DATAS/LMENU.DPC`, and `GameTsc/Interface/` scripts using runtime viewport scaling.
+  3. Add minimal Milestone 4B stubs for `binkw32`, `DSOUND`, and `xlive`.
+  4. Update `CMakeLists.txt`, unit/integration tests, CI workflow, `plan.md`, and `explanation.md`, verify clean builds/tests, and commit cleanly to Git.
+
+### 2. Commands & Actions Executed
+- **Inspected menu shaders, scripts, and `DATAS/LMENU.DPC` metadata (read-only):**
+  - Read `shaders/base.vhl` (via Latin-1 Python decode because of Latin-1 comment bytes), `shaders/base.phl`, `GameTsc/Interface/HubChallengesDescription.tsc`, `GameTsc/Interface/InfoBoxGarageVehicleIsLocked.tsc`, and `DATAS/LMENU.DPC` Block 0 link/payload records.
+- **Created:**
+  - `include/fuel_gfx.h` & `src/gfx/gfx_context.c` — portable capability-probing graphics context (`AUTO`, `VULKAN` via `dlopen("libvulkan.so.1"/"libvulkan.so")`, `GLES` via `dlopen("libGLESv3.so"/"libGLESv2.so"/"libEGL.so")`, `HEADLESS`), offscreen RGBA8 framebuffer (`ScreenW × ScreenH`), alpha-blended rect rasterizer, software DXT1 (`BC1`) 4×4 block decoder (`fuel_gfx_decode_bc1_to_rgba8`), CRC32 checker, and PPM exporter.
+  - `include/fuel_menu.h`, `src/core/dpc_objects.c`, `src/core/shader_loader.c`, `src/core/tsc_menu.c` — Block 0 `.DPC` object/LZSS loader, recursive HLSL `#include "..."` & `vh_*`/`ph_*` entrypoint inspector, and `GameTsc/Interface/*.tsc` UI page parser + runtime `FuelUiViewport` screen-space mapper/renderer.
+  - `src/shim/win32_menu_stubs.c` — Milestone 4B stubs for `binkw32` (`FuelBinkTrack`), `DSOUND` (`FuelDSoundDevice`), and offline `xlive` (`FuelXLiveState`).
+  - `src/main_menu.c` — `fuel_menu_harness` CLI (`--width`, `--height`, `--backend`, `--page`, `--dump-ppm`).
+  - `tests/test_menu.c` — unit & integration tests covering capability probes, dynamic display scaling (`1280×720`, `2880×1800`, `1024×768`), synthetic & real `DATAS/LMENU.DPC` `0x57b1f99e` (`0x5531e9f1`, `64×64`) BC1 decoding, `base.vhl`/`base.phl` HLSL loading, `GameTsc/Interface/` parsing/rendering, and Milestone 4B shims.
+- **Updated:**
+  - `src/shim/win32_entrypoint.c` — marked `d3d9.dll`, `d3dx9_39.dll`, `binkw32.dll`, `DSOUND.dll`, and `xlive.dll` Milestone 4B entries active (`true`).
+  - `CMakeLists.txt` — added Milestone 4B sources, `${CMAKE_DL_LIBS}` linkage on Unix, `fuel_menu_harness`, `test_fuel_menu`, and CTest entries.
+  - `.github/workflows/build.yml` — added `test_fuel_menu` and `fuel_menu_harness --backend headless` execution under `qemu-aarch64`.
+  - `plan.md` & `explanation.md` (Entry #015).
+- **Compiled & Verified on ARM64 (`clang 21.1.8` `-std=c11 -Wall -Wextra -Werror -pedantic -O2`):**
+  - Built `build/fuel_entrypoint`, `build/fuel_menu_harness`, `build/test_fuel_core`, and `build/test_fuel_menu` with zero compiler warnings.
+  - `./build/test_fuel_core .`
+  - `./build/test_fuel_menu .`
+  - `./build/fuel_menu_harness . --width 2880 --height 1800 --backend headless --dump-ppm _output/menu_2880x1800.ppm`
+  - `./build/fuel_menu_harness . --width 1920 --height 1080 --backend auto`
+
+### 3. Key Findings & Verification Results
+- `test_fuel_core` and `test_fuel_menu` passed all assertions cleanly.
+- `fuel_menu_harness` at `2880×1800` (`--backend headless`) verified portable `16:10` viewport scaling (`scale=2.2500`, `offset=(0.0, 90.0)`, `size=2880.0×1620.0`), parsed `shaders/base.vhl` (`1,365` lines across `4` includes, `8` entrypoints) and `shaders/base.phl` (`1,330` lines, `4` includes, `2` entrypoints), decoded all `5` objects from `DATAS/LMENU.DPC` Block 0 (including its `64×64` BC1 object `0x5531e9f1`), parsed `HubChallengesDescription.tsc` (`10` items), exercised `DSound`/`XLive`/`Bink` stubs, and rendered `11` offscreen elements (`CRC32=0x2773ef30`).
+- `fuel_menu_harness` at `1920×1080` (`--backend auto`) dynamically detected both native Vulkan and GLES loaders on Android ARM64 (`Backend: vulkan (vk_loader=yes gles_loader=yes tbdr=yes fp16=yes)`) with `scale=1.5000`, `offset=(0.0, 0.0)`, `CRC32=0x85c1ce17`.
+- **Current Status:** Phase 4 Milestone 4B (`menu`) Complete; zero original game files modified; `build/` and `_output/` remain untracked/ignored.
+
+### 4. Next Step (According to `plan.md`)
+- Proceed to **Phase 4 (Milestone 4C — `gameplay`)**: world/vehicle `.DPC` streaming (`WORLD/USA1.DPC`, `DATAS/*.DPC` StreamingPool blocks), 3D scene/shader pass mapping (`vh_3d`/`ph_3d`), original-asset vehicle parameter/physics loading (`Param/VehiclesParam.tsc` `VehiclePP 0..678` + `clone.tsc` with faithful timestep/delta-time handling), `DINPUT8`/`XINPUT1_3` input shims, and sustained ARM64 thermal/memory benchmarking.

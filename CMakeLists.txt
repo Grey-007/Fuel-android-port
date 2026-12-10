@@ -16,21 +16,32 @@ endif()
 
 add_library(fuel_core STATIC
     src/core/dpc_reader.c
+    src/core/dpc_objects.c
+    src/core/shader_loader.c
+    src/core/tsc_menu.c
     src/core/viewport.c
+    src/gfx/gfx_context.c
     src/shim/win32_entrypoint.c
+    src/shim/win32_menu_stubs.c
 )
 target_include_directories(fuel_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 if(MSVC)
     target_compile_options(fuel_core PRIVATE /W4)
 else()
     target_compile_options(fuel_core PRIVATE -Wall -Wextra -Werror -pedantic)
-    target_link_libraries(fuel_core PUBLIC m)
+    target_link_libraries(fuel_core PUBLIC m ${CMAKE_DL_LIBS})
 endif()
 
 add_executable(fuel_entrypoint src/main_entrypoint.c)
 target_link_libraries(fuel_entrypoint PRIVATE fuel_core)
 if(NOT MSVC)
     target_compile_options(fuel_entrypoint PRIVATE -Wall -Wextra -Werror -pedantic)
+endif()
+
+add_executable(fuel_menu_harness src/main_menu.c)
+target_link_libraries(fuel_menu_harness PRIVATE fuel_core)
+if(NOT MSVC)
+    target_compile_options(fuel_menu_harness PRIVATE -Wall -Wextra -Werror -pedantic)
 endif()
 
 enable_testing()
@@ -40,4 +51,12 @@ if(NOT MSVC)
     target_compile_options(test_fuel_core PRIVATE -Wall -Wextra -Werror -pedantic)
 endif()
 
+add_executable(test_fuel_menu tests/test_menu.c)
+target_link_libraries(test_fuel_menu PRIVATE fuel_core)
+if(NOT MSVC)
+    target_compile_options(test_fuel_menu PRIVATE -Wall -Wextra -Werror -pedantic)
+endif()
+
 add_test(NAME fuel_core_unit COMMAND test_fuel_core "${CMAKE_CURRENT_SOURCE_DIR}")
+add_test(NAME fuel_menu_unit COMMAND test_fuel_menu "${CMAKE_CURRENT_SOURCE_DIR}")
+add_test(NAME fuel_menu_harness_smoke COMMAND fuel_menu_harness "${CMAKE_CURRENT_SOURCE_DIR}" --backend headless)

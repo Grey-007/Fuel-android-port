@@ -23,13 +23,13 @@ static const FuelShimEntry kEntrypointShims[] = {
     {"KERNEL32.dll", "InitializeCriticalSection / TlsAlloc", FUEL_STAGE_ENTRYPOINT, true},
     {"WINMM.dll", "timeGetTime", FUEL_STAGE_ENTRYPOINT, true},
     {"USER32.dll", "CreateWindowExW / PeekMessageA", FUEL_STAGE_MENU, false},
-    {"d3d9.dll", "Direct3DCreate9", FUEL_STAGE_MENU, false},
-    {"d3dx9_39.dll", "D3DXCompileShaderFromFileA", FUEL_STAGE_MENU, false},
-    {"binkw32.dll", "_BinkOpen@8 / _BinkDoFrame@4", FUEL_STAGE_MENU, false},
-    {"DSOUND.dll", "DirectSoundCreate8 (Ordinal#1)", FUEL_STAGE_MENU, false},
+    {"d3d9.dll", "Direct3DCreate9", FUEL_STAGE_MENU, true},
+    {"d3dx9_39.dll", "D3DXCompileShaderFromFileA", FUEL_STAGE_MENU, true},
+    {"binkw32.dll", "_BinkOpen@8 / _BinkDoFrame@4", FUEL_STAGE_MENU, true},
+    {"DSOUND.dll", "DirectSoundCreate8 (Ordinal#1)", FUEL_STAGE_MENU, true},
     {"DINPUT8.dll", "DirectInput8Create", FUEL_STAGE_MENU, false},
     {"XINPUT1_3.dll", "XInputGetState (Ordinal#2)", FUEL_STAGE_GAMEPLAY, false},
-    {"xlive.dll", "GFWL / xLiveLess offline stub", FUEL_STAGE_MENU, false},
+    {"xlive.dll", "GFWL / xLiveLess offline stub", FUEL_STAGE_MENU, true},
 };
 
 static bool equals_ignore_case(const char *a, const char *b) {

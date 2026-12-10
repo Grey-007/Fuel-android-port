@@ -60,4 +60,7 @@ jobs:
           cmake --build build-arm64
 
       - name: Execute ARM64 unit tests under qemu-aarch64
-        run: qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_core .
+        run: |
+          qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_core .
+          qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_menu .
+          qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_menu_harness . --backend headless
