@@ -18,6 +18,7 @@ endif()
 
 add_library(fuel_core STATIC
     src/core/asset_override.c
+    src/core/async_stream.c
     src/core/dpc_reader.c
     src/core/dpc_objects.c
     src/core/mesh_inspect.c
@@ -48,7 +49,8 @@ if(MSVC)
     target_compile_options(fuel_core PRIVATE /W4)
 else()
     target_compile_options(fuel_core PRIVATE -Wall -Wextra -Werror -pedantic)
-    target_link_libraries(fuel_core PUBLIC m ${CMAKE_DL_LIBS})
+    find_package(Threads REQUIRED)
+    target_link_libraries(fuel_core PUBLIC m ${CMAKE_DL_LIBS} Threads::Threads)
 endif()
 
 if(FUEL_BUILD_HARNESSES)
@@ -137,6 +139,12 @@ if(FUEL_BUILD_HARNESSES)
         target_compile_options(test_fuel_audio_profile PRIVATE -Wall -Wextra -Werror -pedantic)
     endif()
 
+    add_executable(test_fuel_async_stream tests/test_async_stream.c)
+    target_link_libraries(test_fuel_async_stream PRIVATE fuel_core)
+    if(NOT MSVC)
+        target_compile_options(test_fuel_async_stream PRIVATE -Wall -Wextra -Werror -pedantic)
+    endif()
+
     add_test(NAME fuel_core_unit COMMAND test_fuel_core "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME fuel_menu_unit COMMAND test_fuel_menu "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME fuel_gameplay_unit COMMAND test_fuel_gameplay "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -147,6 +155,7 @@ if(FUEL_BUILD_HARNESSES)
     add_test(NAME fuel_vk_mesh_menu_unit COMMAND test_fuel_vk_mesh_menu "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME fuel_recomp_lift_unit COMMAND test_fuel_recomp_lift "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME fuel_audio_profile_unit COMMAND test_fuel_audio_profile "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_test(NAME fuel_async_stream_unit COMMAND test_fuel_async_stream "${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME fuel_menu_harness_smoke COMMAND fuel_menu_harness "${CMAKE_CURRENT_SOURCE_DIR}" --backend headless --smoke)
     add_test(NAME fuel_gameplay_harness_smoke COMMAND fuel_gameplay_harness "${CMAKE_CURRENT_SOURCE_DIR}" --backend headless --frames 30 --smoke)
     add_test(NAME fuel_ext_harness_smoke COMMAND fuel_ext_harness "${CMAKE_CURRENT_SOURCE_DIR}" --smoke)

@@ -992,3 +992,27 @@
 
 ### 4. Next Step (According to `docs/plan.md`)
 - Proceed to **Phase 7 — Step 7C (`Asynchronous StreamingPool World Paging & 60 Hz Physics Lock`)** and then **Phase 8 (`android-apk.yml` CI APK packaging & multi-device validation)**.
+
+
+---
+
+## Entry #031 — `2026-12-10T17:18:00Z` | Phase 7 Step 7C (Async `StreamingPool` World Paging & `60 Hz` Physics Invariance)
+
+### 1. Requested
+- Continue per `docs/plan.md` to complete **Phase 7 — Step 7C** (`Asynchronous StreamingPool World Paging & 60 Hz Physics Lock`).
+
+### 2. Commands & Actions Executed
+- **Created:**
+  - `include/fuel_async_stream.h` & `src/core/async_stream.c` — POSIX `<pthread.h>` background `StreamingPool` reader/LZSS-decompressor (`fuel_async_pager_create`, `request`, `poll`, `destroy`) with bounded LRU eviction (`fuel_async_recommended_budget_bytes`: `8 MiB` `<=4 GB`, `32 MiB` `6 GB`, `64 MiB` max ceiling) and refresh-rate invariance tester (`fuel_sim_verify_refresh_invariance`).
+  - `tests/test_async_stream.c` (`test_fuel_async_stream`) testing budget enforcement, real background `WORLD/USA1.DPC` + `DATAS/BIKE.DPC` paging inside a `4 MiB` cache cap, and exact `60 / 120 / 144 Hz` physics parity.
+- **Updated:**
+  - `CMakeLists.txt` (added `src/core/async_stream.c`, `find_package(Threads REQUIRED)`, `Threads::Threads`, and `test_fuel_async_stream`), `.github/workflows/build.yml` (`qemu-aarch64` execution of `test_fuel_async_stream`), `docs/plan.md` (marked Phase 7 Completed, unlocking Phase 8 Step 8A APK packaging), `README.md`, and `docs/explanation.md` (Entry #031).
+
+### 3. Verification Results
+- Built & executed `python3 -m py_compile _tools/*.py` + all 11 native ARM64 (`Adreno (TM) 650`) C11 test suites (`-std=c11 -Wall -Wextra -Werror -pedantic -O3 -DNDEBUG`) — **11 / 11 passed**:
+  - `test_core`, `test_menu . --require-assets`, `test_gameplay .`, `test_ext .`, `test_android_bridge .`, `test_vulkan_swapchain`, `test_spirv_tex .`, `test_vk_mesh_menu .`, `test_recomp_lift .`, `test_audio_profile .`, and `test_async_stream .`.
+  - Live async streaming output (`test_async_stream .`): `Async StreamingPool Paged Live: USA1=174776 B BIKE=92242 B used=267146/4194304 B` + `ALL Phase 7 Step 7C Async StreamingPool & 60 Hz Physics Lock tests PASSED!`.
+- **Current Status:** Phase 7 Complete; Phase 8 Step 8A (APK Packaging & Signing) unlocked next.
+
+### 4. Next Step (According to `docs/plan.md`)
+- Proceed to **Phase 8 — Step 8A (`Reproducible CI APK Build & Signed Release Artifacts` in `.github/workflows/android-apk.yml`)** so the user can install and test the `.apk` on Xiaomi Pad 6 and other devices.
