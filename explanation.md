@@ -194,3 +194,40 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Finish remaining **Phase 2** header checks (`RTC/*.DPC`, `.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, shaders) and advance **Phase 3 (Step 3B)**: map how Sector 0's 24-byte records index into Sector 1+ TOC/compressed blocks (verifying real `zlib` stream offsets vs false positives) in `_tools/dpc_inspect.py`.
+
+---
+
+## Entry #005 — `2026-12-10T08:54:50Z` | Phase 3 (Step 3B): Bounded Read-Only Sample Extractor (`_tools/extract_sample.py`)
+
+### 1. Requested
+- Add `_extracted_samples/` to `.gitignore` so test extractions are never committed.
+- Execute Phase 3 (Step 3B): create `_tools/extract_sample.py` opening target archives in read-only mode (`'rb'`), validating offsets/lengths against file size, and extracting only small capped items (`<= 3` entries, `<= 1 MiB` each) into `_extracted_samples/`.
+- Run `_tools/extract_sample.py` on small safe samples, inspect extracted bytes/markers, update `FILE_FORMATS.md`, append to `explanation.md`, and commit `.gitignore`, `_tools/extract_sample.py`, `FILE_FORMATS.md`, and `explanation.md` (plus `plan.md` status sync).
+
+### 2. Commands & Actions Executed
+- **Updated `.gitignore`:** added `/_extracted_samples/` and `_extracted_samples/`.
+- **Read-only structure & codec probes:**
+  - Probed `DATAS/BIKE.DPC` candidate `78 9c`/`78 da`/`78 01` offsets with `zlib.decompressobj()` (all failed with `Error -3`, ruling out zlib at those offsets).
+  - Inspected smallest `.DPC` archives (`DATAS/LMENU.DPC` at `4,096` bytes and `RTC/HUB_LAKE_POWELL.DPC` at `6,144` bytes) to verify the exact 24-byte per-object header layout inside Block 0 (`0x0800+`).
+- **Created:**
+  - `_tools/extract_sample.py` — validates Sector 0 size (`0x073C == file_size`) and block bounds, walks Block 0 object headers with `seek()` + 64 KiB streaming copy, enforces `--max-entries` (default `3`) and `--max-bytes <= 1 MiB`, sanitizes output paths inside `_extracted_samples/`, and prints hex/ASCII previews.
+- **Executed:**
+  - `python3 _tools/extract_sample.py DATAS/BIKE.DPC --max-entries 3 --max-bytes 1048576`
+  - `python3 _tools/extract_sample.py DATAS/LMENU.DPC --max-entries 3 --max-bytes 1048576`
+  - `git status -u && ls -lh _extracted_samples/BIKE _extracted_samples/LMENU`
+- **Updated:**
+  - `FILE_FORMATS.md`, `plan.md`, and `explanation.md` (Entry #005).
+
+### 3. Key Technical Findings
+- **Verified `.DPC` Block Object Stream (`0x0800+`):**
+  - Objects inside a block are packed back-to-back with no padding, each prefixed by a **24-byte header** `(data_size, link_size, decomp_size, comp_size, class_crc, object_crc)`.
+  - Verified end-to-end on `DATAS/LMENU.DPC`: 5 objects (`Block[0].object_count = 5`) span `0x0800..0x0ad8` (`raw_size = 0x2d8`).
+- **Extracted Sample Observations (`_extracted_samples/`):**
+  - `BIKE/entry_000_cls_52f79f96_obj_d5fe72ea_raw.bin` (69 B, uncompressed): contains ASCII link snippet `V:LINK "ADD1" "BIKE_ALL_2_ADD1" DYN:1`.
+  - `BIKE/entry_001_cls_52b12eb5_obj_7249a6e4_raw.bin` & `entry_002...` (158 B each, uncompressed): contain IEEE-754 LE `float32` transform/node data (`1.0`, `-0.0`).
+  - `LMENU/entry_001_cls_e48c96a6_obj_ac4eea4d_comp.bin` (61 B) & `entry_002...` (96 B): **compressed** (`comp_size = 0x21 / 0x44`, `decomp_size = 0x45 / 0xac`), carrying an 8-byte `[decomp_size, comp_size]` prefix followed by a custom LZ-style compressed stream (not zlib), plus `0x3f2aaaaa` (`~0.6667`) float metadata.
+- **Safety & Git Verification:** `_extracted_samples/` is ignored by Git (`git status -u` shows zero extracted files), all files extracted are `44 B` – `2.0 KiB`, and zero original game files were modified.
+- **Current Status:** Phase 3 Step 3B complete.
+
+### 4. Next Step (According to `plan.md`)
+- Finish remaining **Phase 2** header surveys (`RTC/*.DPC`, `.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, shaders) and advance **Phase 3 (Step 3C)**: identify the custom LZ codec used in `.DPC` `comp_size != 0` objects and inspect texture/mesh `class_crc` payloads for Adreno 650 compatibility planning.

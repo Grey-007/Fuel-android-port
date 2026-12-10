@@ -68,6 +68,8 @@
 
 # --- Extracted Assets, Scratch Outputs, and Build Artifacts ---
 /_extracted/
+/_extracted_samples/
+_extracted_samples/
 /_work/
 /_output/
 /build/

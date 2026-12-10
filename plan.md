@@ -57,7 +57,7 @@
 ---
 
 ## Phase 3: Safe, Read-Only Unpacker & Parser Scripts (`_tools/`)
-**Status:** 🔄 **In Progress — Step 3A Complete** (`_tools/scan_containers.py` implemented & verified on top 3 `.DPC` archives; remaining Phase 2 format headers and Step 3B parsers queued)
+**Status:** 🔄 **In Progress — Steps 3A & 3B Complete** (`_tools/scan_containers.py` and `_tools/extract_sample.py` verified; remaining Phase 2 format surveys, `.DPC` LZ codec identification, and full parsers queued)
 
 ### Entry Criteria
 - Phase 2 `.DPC` header inspection completed for Sector 0 (`0x0000..0x07FF`); remaining Phase 2 formats (`.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, shaders, `RTC/*.DPC`) must be finalized before full Phase 3 completion.
@@ -68,7 +68,8 @@
 2. **Create `_tools/` Architecture:**
    - Build modular, strictly read-only inspection and extraction tools inside `_tools/` (opening all inputs read-only, streaming large files in bounded memory, writing outputs only to `_extracted/` or `_output/`).
    - **Step 3A (Completed):** `_tools/scan_containers.py` — bounded-memory, seek/chunk-based container structure, 24-byte table, sector-offset, and magic-marker scanner.
-   - **Step 3B+ (Queued):**
+   - **Step 3B (Completed):** `_tools/extract_sample.py` — bounded read-only sample extractor (`<= 3` entries, `<= 1 MiB` each into `_extracted_samples/`) with Sector 0 bounds validation and Block 0 object walking.
+   - **Step 3C+ (Queued):**
      - `_tools/dpc_inspect.py` (or C/Python equivalent): read header, TOC/index, block metadata, and verify checksums/offsets without extracting.
      - `_tools/dpc_unpack.py`: selective or full read-only extraction into `_extracted/` with path-traversal sanitization (`..` guards).
      - `_tools/tsc_inspect` / `_tools/sdx_inspect` / `_tools/param_inspect`: parsers for configuration, text localization (`trtext/*.pc`), and audio/dialog containers.

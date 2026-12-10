@@ -2,7 +2,7 @@
 
 > **Documentation Standard:** Only directly observed byte offsets, magic bytes, file counts, and sizes are recorded as verified facts. Any hypotheses or external references not yet verified against workspace files must be explicitly labeled **Hypothesis / Unverified**.
 >
-> **Current Status:** Phase 3 (Step 3A — Read-Only Structure & Offset Scanner) completed on top 3 `.DPC` archives (`WORLD/USA1.DPC`, `DATAS/BIKE.DPC`, `DATAS/QUAD.DPC`). Sector 0 (`0x0000..0x07FF`) layout, 24-byte block/section table records, build-path metadata, and exact file-size field mapped. Remaining `.DPC` payload/TOC structures and other formats (`.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, shaders) queued next.
+> **Current Status:** Phase 3 (Step 3B — Bounded Read-Only Sample Extractor) completed on `DATAS/BIKE.DPC` and `DATAS/LMENU.DPC`. `.DPC` Block 0 object-record stream layout, uncompressed/compressed payload header structure, and custom (non-zlib) compression confirmed. Remaining `.DPC` codec details and other formats (`.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, shaders) queued next.
 
 ---
 
@@ -12,7 +12,7 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
 
 | Extension | Count | Total Bytes | Total Size | Primary Locations | Phase 2 Inspection Status |
 |---|---:|---:|---:|---|---|
-| `.dpc` / `.DPC` | 150 | 2,737,977,344 | 2611.14 MiB | `DATAS/`, `WORLD/`, `RTC/` | In Progress (Sector 0 & Sector 1 mapped on top 3) |
+| `.dpc` / `.DPC` | 150 | 2,737,977,344 | 2611.14 MiB | `DATAS/`, `WORLD/`, `RTC/` | In Progress (Sector 0/1 & Block object stream mapped) |
 | `.bik` | 22 | 810,547,684 | 773.00 MiB | `VIDEOS/720P/` | Pending (Priority 2) |
 | `.wav` | 13 | 482,050,706 | 459.72 MiB | `MUSIC/` | Pending (Priority 2) |
 | `.sdx` | 6 | 53,037,956 | 50.58 MiB | `MUSIC/DIALOG/` | Pending (Priority 2) |
@@ -90,9 +90,23 @@ Total workspace asset footprint: **575 files**, **4,105,389,245 bytes (3.823 GiB
     - Begins unencrypted: `0x0800..0x080F` holds `(total, part_a, part_b, 0)` where `part_a + part_b == total` (`USA1`: `98 + 764 = 862`; `BIKE`: `4 + 41 = 45`; `QUAD`: `226 + 0 = 226`).
     - `0x0814..0x0817` matches Record 0's `f4_id` (`0x958985f8` in `USA1`, `0xd5fe72ea` in `BIKE`, `0x466fb4c2` in `QUAD`).
     - `BIKE.DPC` contains plain ASCII link strings at `0x0820+` (`V:LINK "ADD1" "BIKE_ALL_2_ADD1" DYN:1`).
-  - **Compression & Payload Observations:**
+  - **Compression & Payload Observations (Verified via `zlib` probe + `_tools/extract_sample.py`):**
     - Tail sectors (`file_size - 2048`) contain high-entropy binary data.
-    - Bounding-scan of the first 8 MiB detected candidate `zlib` headers (`78 9c`, `78 da`, `78 01`) at non-aligned byte offsets (e.g., `0x7d88` in `USA1`, `0x53b7e` in `BIKE`, `0x2010e` in `QUAD`); **Hypothesis / Unverified:** exact per-block compression boundaries vs false-positive byte pairs must be verified by parsing the Sector 1+ block headers and `f1_aligned`/`f3` offset tables in Step 3B. *(Note: `"BIK"` hit at `0x82f` in `BIKE.DPC` was confirmed to be a substring of ASCII `"BIKE_ALL_2_ADD1"`, not a Bink video stream.)*
+    - Direct `zlib.decompressobj()` probes at the candidate `78 9c` / `78 da` / `78 01` offsets in `DATAS/BIKE.DPC` (`0x53b7e`, `0x9bdf0`, `0xf60bd`, `0x114930`) all failed (`Error -3: invalid stored block lengths` / `invalid code lengths set`), confirming those pairs were coincidental bytes rather than zlib streams.
+  - **Block Object Stream Layout (`0x0800+`, Verified across `DATAS/BIKE.DPC`, `DATAS/LMENU.DPC`, and `RTC/HUB_LAKE_POWELL.DPC`):**
+    - Block 0 starts at `0x0800` and packs `Block[0].object_count` objects back-to-back with no inter-object padding (verified completely end-to-end on `DATAS/LMENU.DPC`: 5 objects spanning `0x0800..0x0ad8`, exact `raw_size = 0x2d8`).
+    - Each object begins with a **24-byte header (`6 × LE uint32`)**:
+      - `+0x00`: `data_size` (total bytes following the 24-byte header)
+      - `+0x04`: `link_size`
+      - `+0x08`: `decomp_size` (`0` when all payload resides in `link_size`)
+      - `+0x0C`: `comp_size` (`0` when uncompressed; non-zero when compressed)
+      - `+0x10`: `class_crc` (type CRC, e.g. `0x52f79f96` for `"RTC"` / link nodes, `0x52b12eb5` for transform nodes)
+      - `+0x14`: `object_crc` (unique object CRC; Object 0 matches `Block[0].first_crc` in Sector 0)
+    - **Extracted Sample Findings (`_tools/extract_sample.py` into `_extracted_samples/`):**
+      - `DATAS/BIKE.DPC` Entry 0 (`0x0800`, 69 B total, uncompressed): `class_crc=0x52f79f96`, `object_crc=0xd5fe72ea`; contains length-prefixed ASCII link text (`V:LINK "ADD1" "BIKE_ALL_2_ADD1" DYN:1`).
+      - `DATAS/BIKE.DPC` Entries 1 & 2 (`0x0845`, `0x08e3`, 158 B each, uncompressed): `class_crc=0x52b12eb5`, `link_size=0x86`, `comp_size=0`; contain little-endian IEEE-754 `float32` transform/node data (`0x3f800000` = `1.0`, `0x80000000` = `-0.0`).
+      - `DATAS/LMENU.DPC` Entries 1 & 2 (`0x082c`, `0x0869`, 61 B and 96 B, **compressed**): `comp_size=0x21` (`decomp_size=0x45`) and `comp_size=0x44` (`decomp_size=0xac`). The compressed body begins with an 8-byte subheader `[u32 decomp_size, u32 comp_size]` followed by a custom LZ-style compressed bitstream (not zlib); Entry 1 also contains `0x3f2aaaaa` (`~0.6667`, UI/aspect scalar) near the end.
+    - **Next `.DPC` Steps:** Identify the custom LZ decompression algorithm used in `comp_size != 0` blocks and map texture/mesh `class_crc` types relevant to Adreno 650 rendering.
 
 ### 2.2 `.bik` Video Containers (`VIDEOS/720P/`)
 - **Status:** `TBD (Phase 2)`
