@@ -27,8 +27,8 @@ static const FuelShimEntry kEntrypointShims[] = {
     {"d3dx9_39.dll", "D3DXCompileShaderFromFileA", FUEL_STAGE_MENU, true},
     {"binkw32.dll", "_BinkOpen@8 / _BinkDoFrame@4", FUEL_STAGE_MENU, true},
     {"DSOUND.dll", "DirectSoundCreate8 (Ordinal#1)", FUEL_STAGE_MENU, true},
-    {"DINPUT8.dll", "DirectInput8Create", FUEL_STAGE_MENU, false},
-    {"XINPUT1_3.dll", "XInputGetState (Ordinal#2)", FUEL_STAGE_GAMEPLAY, false},
+    {"DINPUT8.dll", "DirectInput8Create", FUEL_STAGE_MENU, true},
+    {"XINPUT1_3.dll", "XInputGetState (Ordinal#2)", FUEL_STAGE_GAMEPLAY, true},
     {"xlive.dll", "GFWL / xLiveLess offline stub", FUEL_STAGE_MENU, true},
 };
 

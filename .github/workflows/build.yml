@@ -63,4 +63,6 @@ jobs:
         run: |
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_core .
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_menu .
+          qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_gameplay .
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_menu_harness . --backend headless
+          qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_gameplay_harness . --backend headless --frames 30

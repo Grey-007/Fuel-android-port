@@ -638,3 +638,42 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Resume **Phase 4 (Milestone 4C — `gameplay`)**: world/vehicle `.DPC` + StreamingPool loading, 3D scene pass (`vh_3d`/`ph_3d`), original `Param/VehiclesParam.tsc` (`VehiclePP 0..678`) + `clone.tsc` timestep-accurate handling, `DINPUT8`/`XINPUT1_3` shims, and ARM64 thermal/memory benchmarking.
+
+
+---
+
+## Entry #019 — `2026-12-10T10:38:58Z` | Phase 4 (Milestone 4C — `gameplay`): Bounded StreamingPool, VehiclePP/Clone Physics Parity, Input Shims & 3D Scene Pass
+
+### 1. Requested
+- Proceed strictly per `plan.md` to execute **Phase 4 (Milestone 4C — `gameplay`)** without modifying original game files and preserving broad-device portability with Xiaomi Pad 6 as primary benchmark device.
+
+### 2. Commands & Actions Executed
+- **Inspected gameplay data structures (read-only):**
+  - Inspected `WORLD/USA1.DPC` (`sp_off=0x3825800`, `chunk_sz=0x80000`, `n_a=16044`, `n_b=6725`) and `DATAS/BIKE.DPC` (`sp_off=0x6e000`, sector `0x1df01` geometry object `0x329ecce8`/`0xe10f84ec`) StreamingPool layouts.
+  - Inspected `Param/VehiclesParam.tsc` (`83` `VehiclePP 0 "<MESH_ID>"` vehicle blocks), `clone.tsc` (`1,967` lines of `cloneclass` mappings), `shaders/hlsl_math.h` (including Latin-1 comments & `#include "hlsl_const.h"`), and `FUEL.exe` `DINPUT8.dll` (`DirectInput8Create`), `XINPUT1_3.dll` (`Ordinal#2`, `Ordinal#3`), and `WINMM.dll` (`timeSetEvent`, `timeGetTime`, `timeKillEvent`) imports.
+- **Created:**
+  - `include/fuel_gameplay.h` & `src/core/streaming_pool.c` — bounded StreamingPool `.DPC` header & sector reader (`fuel_dpc_open_streaming_pool`, `fuel_dpc_read_pool_object` with explicit `max_bytes` cap and Asobo LZSS decompression, `fuel_dpc_find_pool_sector_by_class`).
+  - `src/core/vehicle_param.c` — read-only parser for `Param/VehiclesParam.tsc` (`VehiclePP 0..678`) and `clone.tsc` (`cloneclass` rules), plus `60 Hz` accumulator fixed-timestep physics integrator (`fuel_sim_step_vehicle`) preventing high-refresh (`144 Hz`) or low-framerate drift.
+  - `src/shim/win32_gameplay_stubs.c` — `DINPUT8`, `XINPUT1_3` (trigger/thumbstick deadzone + rumble), keyboard+gamepad merger, and `WINMM` `timeSetEvent`/`timeKillEvent` wrappers.
+  - `src/gfx/scene_3d.c` — perspective 3D preview pass simulating `vh_3d`/`ph_3d` projection & horizon fog lerp with configurable `resolution_scale` and StreamingPool `0x57b1f99e` DXT1 world texture inset.
+  - `src/main_gameplay.c` — `fuel_gameplay_harness` CLI (`--width`, `--height`, `--res-scale`, `--frames`, `--backend`, `--vehicle`, `--dump-ppm`).
+  - `tests/test_gameplay.c` — C11 unit & integration tests verifying `BIKE.DPC`/`USA1.DPC` StreamingPool sectors, cap rejection, all `83` vehicles + `cloneclass` resolution, `60 Hz` vs `144 Hz` trajectory parity, input/timer shims, and 3D pass.
+- **Updated:**
+  - `src/shim/win32_entrypoint.c` — marked `DINPUT8.dll` and `XINPUT1_3.dll` active (`true`).
+  - `CMakeLists.txt` & `.github/workflows/build.yml` — added Milestone 4C sources, `fuel_gameplay_harness`, `test_fuel_gameplay`, CTest, and `qemu-aarch64` CI targets.
+  - `plan.md`, `README.md`, and `explanation.md` (Entry #019).
+- **Compiled & Verified on ARM64 (`clang 21.1.8` `-std=c11 -Wall -Wextra -Werror -pedantic -O2`):**
+  - Built all 6 C11 targets with zero compiler warnings.
+  - `./build/test_fuel_core .`, `./build/test_fuel_menu .`, `./build/test_fuel_gameplay .`
+  - `./build/fuel_gameplay_harness . --width 2880 --height 1800 --res-scale 0.75 --frames 180 --backend headless --dump-ppm _output/gameplay_2880x1800.ppm`
+  - `./build/fuel_gameplay_harness . --width 2880 --height 1800 --res-scale 1.0 --frames 180 --backend auto`
+  - `./build/fuel_gameplay_harness . --width 1920 --height 1080 --res-scale 1.0 --frames 120 --backend headless`
+
+### 3. Key Findings & Verification Results
+- All 3 test binaries (`test_fuel_core`, `test_fuel_menu`, `test_fuel_gameplay`) passed cleanly.
+- Verified fixed-timestep trajectory parity (`120` fixed physics ticks across both `60 Hz` and `144 Hz` frame cadences, exact position/speed parity within `1e-6`).
+- `fuel_gameplay_harness` streamed and LZSS-decompressed real `WORLD/USA1.DPC` pool sector `0x70a4` (`0xb492e481`, `174,776` B = `512×512` DXT1 mipchain), parsed `83` vehicles + `1,455` `cloneclass` rules, and completed `180` simulated frames at `2880×1800` in **`86 ms`** (`res_scale=0.75`, `headless-rgba8`, `CRC32=0xa4d995f6`) and **`104 ms`** (`res_scale=1.00`, `vulkan`, `CRC32=0xab444964`), plus `120` frames at `1920×1080` in **`32 ms`** (`CRC32=0xf3de12a3`).
+- **Current Status:** Phase 4 Milestones 4A, 4B, and 4C Complete; Milestone 4D (`Post-Baseline Extensibility`) cleanly deferred; zero original game files modified.
+
+### 4. Next Step (According to `plan.md`)
+- Baseline Phase 1–4 milestones (`entrypoint` → `menu` → `gameplay`) are complete; optional next step is **Milestone 4D** (data-driven mesh/texture swapping + live Android/Vulkan swapchain surface presentation & Ghidra-guided Win32 binary recompilation hooks).
