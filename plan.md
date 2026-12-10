@@ -1,6 +1,8 @@
 # Master Engineering Plan — FUEL (2009) Asset & Format Analysis (Android ARM64)
 
-> **Project Goal:** Systematically reverse-engineer the file formats, archive structures, and asset/configuration layout of **FUEL (2009, PC)** strictly read-only, and build clean, modular inspection/unpacking tools and prototype integrations on **Android ARM64 (Termux)**.
+> **Project Goal:** Systematically reverse-engineer the file formats, archive structures, and asset/configuration layout of **FUEL (2009, PC)** strictly read-only, and build clean, modular inspection/unpacking tools and prototype integrations on **Android ARM64 (Termux)** targeting the **Xiaomi Pad 6**.
+>
+> **Locked Hardware Target:** See [HARDWARE_TARGET.md](HARDWARE_TARGET.md) — **Xiaomi Pad 6** (`Snapdragon 870` / `Adreno 650` GPU, `6 GB / 8 GB LPDDR5 RAM`, `UFS 3.1` storage, `11" 2880×1800` `16:10` display up to `144 Hz`). Every tool, parser, resolution/scaling choice, and prototype plan must account for Adreno 650 GPU/driver behavior, Android ARM64 memory/thermal limits, and the `2880×1800` `16:10` screen.
 >
 > **Strict Rule:** Never skip phases, never jump ahead, and never modify original game files. Every phase must meet its Exit Criteria before the next phase begins.
 
@@ -27,14 +29,14 @@
 ---
 
 ## Phase 2: Binary Header & Magic-Byte Inspection
-**Status:** ⏳ **Next (Pending)**
+**Status:** 🔄 **In Progress** (`_tools/inspect_headers.py` verified first 64 bytes of top 5 `.DPC` archives; extended headers & remaining formats pending)
 
 ### Entry Criteria
 - Phase 1 complete and committed cleanly to Git.
 
 ### Objectives (Strictly Read-Only Inspection — No Parsers/Unpackers Yet)
 1. **Inspect Environment Inspection Utilities:**
-   - Check availability of read-only byte/hex inspection tools (`od`, `xxd`, `hexdump`, `strings`, `file`, `dd`, or install `python` / `binutils` via Termux if needed and approved).
+   - Check availability of read-only byte/hex inspection tools (`od`, `xxd`, `hexdump`, `strings`, `file`, `dd`, or install `python` / `binutils` via Termux if needed and approved). *(Done: Python `3.14.10` and `clang 21.1.8` installed alongside `od`, `hexdump`, `dd`.)*
 2. **Prioritized Archive & Binary Magic-Byte Survey:**
    - Inspect first 64–512 bytes (read-only) of representative samples across the largest and most structurally significant file types:
      - **`.DPC` archives** (`WORLD/USA1.DPC`, `DATAS/BIKE.DPC`, `RTC/*.DPC` — 150 files, 2,611.14 MiB total): check magic bytes, header version strings, endianness, chunk/block table pointers, compression signatures (e.g., zlib/LZMA/LZSS/custom).
@@ -71,6 +73,9 @@
      - `_tools/tsc_inspect` / `_tools/sdx_inspect` / `_tools/param_inspect`: parsers for configuration, text localization (`trtext/*.pc`), and audio/dialog containers.
 3. **Validation & Verification:**
    - Run automated read-only verification tests against representative archives (`DATAS/`, `WORLD/`, `RTC/`) confirming offset bounds, decompression integrity, and zero writes to original game folders.
+4. **Target Hardware Alignment ([HARDWARE_TARGET.md](HARDWARE_TARGET.md)):**
+   - Keep memory usage strictly bounded (streaming/chunked I/O) for 6 GB / 8 GB LPDDR5 shared Android RAM.
+   - Design for `aarch64` (`Python 3.14` / `Clang 21`) and `UFS 3.1` sequential/2048-byte-aligned access patterns, writing outputs only to `_extracted/` or `_output/` to control flash footprint and thermal load.
 
 ### Exit Criteria
 - [ ] Modular read-only parsers/unpackers implemented in `_tools/`.
@@ -91,6 +96,7 @@
 2. **Build Prototype Components:**
    - Unified asset catalog/index builder (mapping logical asset paths across `.DPC` archives, `.tsc` scripts, and localization/shader tables).
    - ARM64-friendly streaming asset reader / converter prototypes (e.g., audio/texture/metadata inspection or conversion pipelines into standard open formats in `_output/`).
+   - **Adreno 650 & `2880×1800` (16:10, up to 144 Hz) Alignment:** Ensure any shader/texture analysis, UI/HUD aspect-ratio handling, resolution scaling (`2880×1800` native / 16:10 scaled modes), and frame-pacing choices explicitly respect Adreno 650 TBDR behavior and Snapdragon 870 thermal/memory limits per [HARDWARE_TARGET.md](HARDWARE_TARGET.md).
 3. **Document Architecture & Benchmarks:**
    - Memory footprint, throughput on Termux ARM64, and clean API documentation.
 

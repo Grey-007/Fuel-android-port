@@ -126,3 +126,36 @@
 
 ### 4. Next Step (According to `plan.md`)
 - Continue **Phase 2**: inspect extended `.DPC` header bytes (`0x40..0x800`+) across `WORLD/`, `DATAS/`, and `RTC/` (to map block counts, TOC offsets, and compression flags), and inspect representative `.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, and shader/param headers, updating `FILE_FORMATS.md` before entering Phase 3.
+
+---
+
+## Entry #003 — `2026-12-10T08:46:12Z` | Hardware Target Lock (Xiaomi Pad 6) & Phase 2 Verification
+
+### 1. Requested
+- Lock the target hardware context into `HARDWARE_TARGET.md` and `plan.md`:
+  - **Device:** Xiaomi Pad 6 (Android ARM64)
+  - **SoC & GPU:** Qualcomm Snapdragon 870 with Adreno 650 GPU
+  - **Memory & Storage:** 6 GB / 8 GB LPDDR5 RAM, UFS 3.1 storage
+  - **Display:** 11-inch `2880×1800` (`16:10` aspect ratio), up to `144 Hz`
+- Verify `git status` and confirm `plan.md`, `explanation.md`, and `.gitignore` are in place.
+- Confirm and run `_tools/inspect_headers.py` (read-only `'rb'` on the 5 largest non-executable data files), confirm `FILE_FORMATS.md` documents the findings, log this action in `explanation.md`, and commit the new/updated files to Git.
+
+### 2. Commands & Actions Executed
+- **Repository & header inspection verification:**
+  - `git status -s && ls -l plan.md explanation.md .gitignore _tools/inspect_headers.py && python3 _tools/inspect_headers.py`
+  - Confirmed clean working tree prior to edits and verified identical read-only output from `_tools/inspect_headers.py` across the top 5 `.DPC` files (`WORLD/USA1.DPC`, `DATAS/BIKE.DPC`, `DATAS/QUAD.DPC`, `DATAS/BUGGY.DPC`, `DATAS/TRUCK.DPC`).
+- **Created:**
+  - `HARDWARE_TARGET.md` — documents the Xiaomi Pad 6 hardware specifications and translates them into concrete streaming/memory-budget rules (bounded buffers for 6–8 GB shared LPDDR5, `2048`-byte aligned sequential UFS 3.1 reads, thermal throttling awareness), Adreno 650 TBDR/shader/texture constraints, and `2880×1800` (`16:10`, up to `144 Hz`) scaling/aspect-ratio requirements.
+- **Updated:**
+  - `plan.md` — locked `HARDWARE_TARGET.md` into the project header, marked Phase 2 as in progress (noting Python `3.14.10` / Clang `21.1.8` readiness), and added explicit hardware alignment objectives to Phases 3 and 4.
+  - `explanation.md` — appended Entry #003.
+- **Verified without changes needed:**
+  - `FILE_FORMATS.md` — already contains the complete verified 64-byte header dump, repeating zero-fill patterns, and `2048`-byte alignment data for the top 5 `.DPC` archives from `_tools/inspect_headers.py`.
+
+### 3. Key Technical Findings & Status
+- **Top 5 Data Files Re-Verified:** All 5 (`WORLD/USA1.DPC` 685.72 MiB, `DATAS/BIKE.DPC` 314.77 MiB, `DATAS/QUAD.DPC` 275.20 MiB, `DATAS/BUGGY.DPC` 250.94 MiB, `DATAS/TRUCK.DPC` 248.75 MiB) open cleanly in `'rb'` mode, share the exact `"v1.381.67.09 - Asobo Studio - Internal Cross Technology"` ASCII banner (`0x00..0x36`) + 9 zero bytes (`0x37..0x3F`), and are exact multiples of `2048` bytes.
+- **Hardware Alignment Locked:** All Phase 2–4 tooling and prototype designs are now explicitly constrained to Snapdragon 870 / Adreno 650 / 6–8 GB LPDDR5 / UFS 3.1 / `2880×1800` `16:10` (`144 Hz`) limits.
+- **Current Status:** Phase 2 in progress; zero original game files modified.
+
+### 4. Next Step (According to `plan.md`)
+- Continue **Phase 2**: perform read-only extended header inspection (`0x40..0x800`+) across `.DPC` archives (`WORLD/`, `DATAS/`, `RTC/`) to map TOC/index structures and compression flags, and inspect headers of `.bik`, `.wav`/`.sdx`, `.tsc`, `.pc`, and shader/param files, updating `FILE_FORMATS.md`.
