@@ -445,10 +445,16 @@ bool fuel_gfx_write_ppm(const FuelGfxContext *ctx, const char *path) {
     if (!fp) {
         return false;
     }
-    fprintf(fp, "P6\n%u %u\n255\n", ctx->screen_w, ctx->screen_h);
+    if (fprintf(fp, "P6\n%u %u\n255\n", ctx->screen_w, ctx->screen_h) < 0) {
+        fclose(fp);
+        return false;
+    }
     size_t total = (size_t)ctx->screen_w * (size_t)ctx->screen_h;
     for (size_t i = 0; i < total; ++i) {
-        fwrite(ctx->framebuffer_rgba8 + i * 4u, 1u, 3u, fp);
+        if (fwrite(ctx->framebuffer_rgba8 + i * 4u, 1u, 3u, fp) != 3u) {
+            fclose(fp);
+            return false;
+        }
     }
     fclose(fp);
     return true;

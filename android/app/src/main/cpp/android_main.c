@@ -1,0 +1,119 @@
+#include "fuel_android.h"
+
+#include <android/input.h>
+#include <android/log.h>
+#include <android/native_window.h>
+#include <android_native_app_glue.h>
+
+#include <string.h>
+
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "FuelAndroid", __VA_ARGS__)
+
+typedef struct AndroidHostState {
+    FuelAndroidRuntime runtime;
+    FuelAndroidTouchPoint touches[8];
+    size_t touch_count;
+} AndroidHostState;
+
+static int32_t handle_input(struct android_app *app, AInputEvent *event) {
+    AndroidHostState *host = (AndroidHostState *)app->userData;
+    if (!host || AInputEvent_getType(event) != AINPUT_EVENT_TYPE_MOTION) {
+        return 0;
+    }
+    int32_t action = AMotionEvent_getAction(event) & AMOTION_EVENT_ACTION_MASK;
+    if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL) {
+        host->touch_count = 0u;
+        return 1;
+    }
+    size_t count = AMotionEvent_getPointerCount(event);
+    if (count > 8u) {
+        count = 8u;
+    }
+    host->touch_count = count;
+    for (size_t i = 0u; i < count; ++i) {
+        host->touches[i].x = AMotionEvent_getX(event, i);
+        host->touches[i].y = AMotionEvent_getY(event, i);
+        host->touches[i].active = true;
+    }
+    return 1;
+}
+
+static void handle_cmd(struct android_app *app, int32_t cmd) {
+    AndroidHostState *host = (AndroidHostState *)app->userData;
+    if (!host) {
+        return;
+    }
+    switch (cmd) {
+    case APP_CMD_INIT_WINDOW:
+        if (app->window != NULL) {
+            uint32_t w = (uint32_t)ANativeWindow_getWidth(app->window);
+            uint32_t h = (uint32_t)ANativeWindow_getHeight(app->window);
+            fuel_android_on_window_created(&host->runtime, w, h, FUEL_GFX_BACKEND_AUTO);
+            LOGI("Window initialized: %ux%u backend=%s gpu=%s",
+                host->runtime.surface_w,
+                host->runtime.surface_h,
+                host->runtime.gfx.caps.backend_name,
+                host->runtime.vk_info.device_found ? host->runtime.vk_info.device_name : "software");
+        }
+        break;
+    case APP_CMD_WINDOW_RESIZED:
+        if (app->window != NULL) {
+            fuel_android_on_window_resized(
+                &host->runtime,
+                (uint32_t)ANativeWindow_getWidth(app->window),
+                (uint32_t)ANativeWindow_getHeight(app->window)
+            );
+        }
+        break;
+    case APP_CMD_TERM_WINDOW:
+        fuel_android_on_window_destroyed(&host->runtime);
+        break;
+    case APP_CMD_RESUME:
+        fuel_android_on_resume(&host->runtime);
+        break;
+    case APP_CMD_PAUSE:
+        fuel_android_on_pause(&host->runtime);
+        break;
+    default:
+        break;
+    }
+}
+
+void android_main(struct android_app *app) {
+    AndroidHostState host;
+    memset(&host, 0, sizeof(host));
+
+    const char *ext_path = (app->activity && app->activity->externalDataPath)
+        ? app->activity->externalDataPath
+        : "";
+    (void)fuel_android_init(&host.runtime, ext_path, 0.75f);
+
+    app->userData = &host;
+    app->onAppCmd = handle_cmd;
+    app->onInputEvent = handle_input;
+
+    uint64_t prev_ms = fuel_monotonic_ms();
+    while (1) {
+        int events = 0;
+        struct android_poll_source *source = NULL;
+        int timeout_ms = (host.runtime.lifecycle == FUEL_ANDROID_STATE_RESUMED && host.runtime.has_window) ? 0 : -1;
+        while (ALooper_pollOnce(timeout_ms, NULL, &events, (void **)&source) >= 0) {
+            if (source != NULL) {
+                source->process(app, source);
+            }
+            if (app->destroyRequested != 0) {
+                fuel_android_shutdown(&host.runtime);
+                return;
+            }
+            timeout_ms = 0;
+        }
+
+        uint64_t now_ms = fuel_monotonic_ms();
+        double dt = (double)(now_ms - prev_ms) / 1000.0;
+        prev_ms = now_ms;
+        if (dt <= 0.0) {
+            dt = 1.0 / 60.0;
+        }
+        (void)fuel_android_tick_frame(&host.runtime, dt, host.touches, host.touch_count);
+    }
+}

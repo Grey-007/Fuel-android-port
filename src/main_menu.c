@@ -42,6 +42,7 @@ int main(int argc, char **argv) {
     uint32_t width = FUEL_VIRTUAL_UI_WIDTH;
     uint32_t height = FUEL_VIRTUAL_UI_HEIGHT;
     FuelGfxBackendKind backend = FUEL_GFX_BACKEND_AUTO;
+    bool smoke_mode = false;
 
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--width") == 0 && i + 1 < argc) {
@@ -60,6 +61,8 @@ int main(int argc, char **argv) {
             page_rel = argv[++i];
         } else if (strcmp(argv[i], "--dump-ppm") == 0 && i + 1 < argc) {
             dump_ppm = argv[++i];
+        } else if (strcmp(argv[i], "--smoke") == 0) {
+            smoke_mode = true;
         } else if (argv[i][0] != '-') {
             asset_root = argv[i];
         } else {
@@ -69,7 +72,7 @@ int main(int argc, char **argv) {
     }
 
     printf("=== FUEL Milestone 4B Menu UI & Shader Harness ===\n");
-    if (!fuel_entrypoint_init(asset_root)) {
+    if (!smoke_mode && !fuel_entrypoint_init(asset_root)) {
         fprintf(stderr, "FAIL: fuel_entrypoint_init(%s)\n", asset_root);
         return 1;
     }
@@ -100,45 +103,64 @@ int main(int argc, char **argv) {
         gfx.ui_viewport.scaled_w,
         gfx.ui_viewport.scaled_h);
 
-    char shader_dir[1024];
-    if (!fuel_resolve_asset_path(asset_root, "shaders", shader_dir, sizeof(shader_dir))) {
-        fprintf(stderr, "FAIL: resolve shaders dir\n");
-        fuel_gfx_destroy_context(&gfx);
-        return 1;
-    }
-    FuelShaderModule base_vhl;
-    FuelShaderModule base_phl;
-    if (!fuel_shader_load_hlsl(shader_dir, "base.vhl", &base_vhl)
-        || !fuel_shader_load_hlsl(shader_dir, "base.phl", &base_phl)) {
-        fprintf(stderr, "FAIL: load shaders/base.vhl or shaders/base.phl\n");
-        fuel_gfx_destroy_context(&gfx);
-        return 1;
-    }
-    printf("Shader base.vhl: lines=%zu includes=%zu entrypoints=%zu tex2D=%s\n",
-        base_vhl.total_lines, base_vhl.include_count, base_vhl.entrypoint_count,
-        base_vhl.uses_tex2d ? "yes" : "no");
-    printf("Shader base.phl: lines=%zu includes=%zu entrypoints=%zu tex2D=%s\n",
-        base_phl.total_lines, base_phl.include_count, base_phl.entrypoint_count,
-        base_phl.uses_tex2d ? "yes" : "no");
-
-    char lmenu_path[1024];
     FuelDpcBlockObjects lmenu_objs;
-    if (!fuel_resolve_asset_path(asset_root, "DATAS\\LMENU.DPC", lmenu_path, sizeof(lmenu_path))
-        || !fuel_dpc_load_block0_objects(lmenu_path, &lmenu_objs)) {
-        fprintf(stderr, "FAIL: load DATAS/LMENU.DPC Block 0\n");
-        fuel_gfx_destroy_context(&gfx);
-        return 1;
-    }
-    printf("DATAS/LMENU.DPC Block 0: loaded %zu objects\n", lmenu_objs.count);
-
-    char page_path[1024];
+    memset(&lmenu_objs, 0, sizeof(lmenu_objs));
     FuelMenuPage page;
-    if (!fuel_resolve_asset_path(asset_root, page_rel, page_path, sizeof(page_path))
-        || !fuel_menu_parse_tsc(page_path, &page)) {
-        fprintf(stderr, "FAIL: parse menu script %s\n", page_rel);
-        fuel_dpc_free_block_objects(&lmenu_objs);
-        fuel_gfx_destroy_context(&gfx);
-        return 1;
+    memset(&page, 0, sizeof(page));
+    FuelMenuItem smoke_item;
+    memset(&smoke_item, 0, sizeof(smoke_item));
+    const FuelDpcBlockObjects *objs_ptr = NULL;
+
+    if (smoke_mode) {
+        smoke_item.kind = FUEL_MENU_ITEM_FILL_RECT;
+        smoke_item.x = 120;
+        smoke_item.y = 90;
+        smoke_item.w = 1040;
+        smoke_item.h = 540;
+        smoke_item.argb = 0xD0243B55u;
+        snprintf(page.page_name, sizeof(page.page_name), "SMOKE_TEST_PAGE");
+        page.items = &smoke_item;
+        page.item_count = 1u;
+    } else {
+        char shader_dir[1024];
+        if (!fuel_resolve_asset_path(asset_root, "shaders", shader_dir, sizeof(shader_dir))) {
+            fprintf(stderr, "FAIL: resolve shaders dir\n");
+            fuel_gfx_destroy_context(&gfx);
+            return 1;
+        }
+        FuelShaderModule base_vhl;
+        FuelShaderModule base_phl;
+        if (!fuel_shader_load_hlsl(shader_dir, "base.vhl", &base_vhl)
+            || !fuel_shader_load_hlsl(shader_dir, "base.phl", &base_phl)) {
+            fprintf(stderr, "FAIL: load shaders/base.vhl or shaders/base.phl\n");
+            fuel_gfx_destroy_context(&gfx);
+            return 1;
+        }
+        printf("Shader base.vhl: lines=%zu includes=%zu entrypoints=%zu tex2D=%s\n",
+            base_vhl.total_lines, base_vhl.include_count, base_vhl.entrypoint_count,
+            base_vhl.uses_tex2d ? "yes" : "no");
+        printf("Shader base.phl: lines=%zu includes=%zu entrypoints=%zu tex2D=%s\n",
+            base_phl.total_lines, base_phl.include_count, base_phl.entrypoint_count,
+            base_phl.uses_tex2d ? "yes" : "no");
+
+        char lmenu_path[1024];
+        if (!fuel_resolve_asset_path(asset_root, "DATAS\\LMENU.DPC", lmenu_path, sizeof(lmenu_path))
+            || !fuel_dpc_load_block0_objects(lmenu_path, &lmenu_objs)) {
+            fprintf(stderr, "FAIL: load DATAS/LMENU.DPC Block 0\n");
+            fuel_gfx_destroy_context(&gfx);
+            return 1;
+        }
+        printf("DATAS/LMENU.DPC Block 0: loaded %zu objects\n", lmenu_objs.count);
+        objs_ptr = &lmenu_objs;
+
+        char page_path[1024];
+        if (!fuel_resolve_asset_path(asset_root, page_rel, page_path, sizeof(page_path))
+            || !fuel_menu_parse_tsc(page_path, &page)) {
+            fprintf(stderr, "FAIL: parse menu script %s\n", page_rel);
+            fuel_dpc_free_block_objects(&lmenu_objs);
+            fuel_gfx_destroy_context(&gfx);
+            return 1;
+        }
     }
     printf("Menu Page '%s' (start='%s'): %zu items parsed\n",
         page.page_name,
@@ -149,7 +171,10 @@ int main(int argc, char **argv) {
     FuelXLiveState xlive;
     FuelBinkTrack bink;
     char bik_path[1024];
-    (void)fuel_resolve_asset_path(asset_root, "VIDEOS\\ASOBO.bik", bik_path, sizeof(bik_path));
+    snprintf(bik_path, sizeof(bik_path), "VIDEOS/ASOBO.bik");
+    if (!smoke_mode) {
+        (void)fuel_resolve_asset_path(asset_root, "VIDEOS\\ASOBO.bik", bik_path, sizeof(bik_path));
+    }
     fuel_dsound_create8(&ds);
     fuel_dsound_set_coop_level(&ds, 2u);
     fuel_dsound_create_buffer(&ds);
@@ -164,7 +189,7 @@ int main(int argc, char **argv) {
         bink.height,
         bink.frame_count);
 
-    size_t rendered = fuel_menu_render_page(&gfx, &page, &lmenu_objs);
+    size_t rendered = fuel_menu_render_page(&gfx, &page, objs_ptr);
     uint32_t crc = fuel_gfx_framebuffer_crc32(&gfx);
     printf("Rendered %zu menu primitives/textures | Framebuffer CRC32=0x%08x\n", rendered, crc);
 
@@ -179,8 +204,10 @@ int main(int argc, char **argv) {
     fuel_bink_close(&bink);
     fuel_xlive_uninit(&xlive);
     fuel_dsound_release(&ds);
-    fuel_menu_free_page(&page);
-    fuel_dpc_free_block_objects(&lmenu_objs);
+    if (!smoke_mode) {
+        fuel_menu_free_page(&page);
+        fuel_dpc_free_block_objects(&lmenu_objs);
+    }
     fuel_gfx_destroy_context(&gfx);
     return 0;
 }

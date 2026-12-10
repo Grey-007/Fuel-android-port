@@ -713,3 +713,33 @@
 
 ### 4. Next Step
 - Ready for future Android APK/ANativeWindow Vulkan swapchain integration and Ghidra static-analysis function-level Win32 recompilation hooks against `FUEL.exe`.
+
+
+---
+
+## Entry #021 — `2026-12-10T15:40:36Z` | Phases 5–8 Android APK Roadmap Added, GitHub Actions CI Fixed & Phase 5 Step 5A Implemented
+
+### 1. Requested
+- Generate the future roadmap through a playable Android APK (`plan.md`), fix recurring GitHub Actions CI failures, and proceed to the next step (`Phase 5 — Step 5A`).
+
+### 2. Commands & Actions Executed
+- **Diagnosed GitHub Actions failures (`build-linux-x86_64` & `cross-compile-arm64`):**
+  - Inspected failed CI runs (`48526465662`, `48528390536`) via GitHub API and reproduced locally with `-O3 -DNDEBUG -Wall -Wextra -Werror -pedantic`.
+  - Root causes found: (1) `tests/test_core.c` used `<assert.h>` `assert()`, which expanded to `((void)0)` under `-DCMAKE_BUILD_TYPE=Release` (`-DNDEBUG`), creating 9 `-Werror,-Wunused-variable` compile errors; (2) `src/shim/win32_entrypoint.c` & `src/core/shader_loader.c` `snprintf` joins risked GCC `-Wformat-truncation` and `src/gfx/gfx_context.c` `fwrite` lacked return-value checks; (3) asset-free CI checkouts do not contain git-ignored game `.DPC`/`.tsc`/shader files needed by integration tests/harnesses.
+- **Updated `plan.md`:**
+  - Added **Phase 5** (`Android NDK Toolchain, JNI Bridge & NativeActivity App Shell`), **Phase 6** (`Live Vulkan Swapchain, Real .DPC Geometry/Textures & SPIR-V Shaders`), **Phase 7** (`Static Recompilation FUEL.exe -> ARM64, Audio/Video & World Loop`), and **Phase 8** (`APK Packaging, Release Signing & Multi-Device Playability Validation`).
+- **Fixed CI & hardened C11 test/harness portability:**
+  - Replaced `<assert.h>` in `tests/test_core.c` with explicit `CHECK()` macros so Release (`-DNDEBUG`) builds compile and run all assertions.
+  - Replaced `snprintf` joins in `src/shim/win32_entrypoint.c` & `src/core/shader_loader.c` with explicit `strlen`/`memcpy` bounds checks, and checked `fprintf`/`fwrite` results in `src/gfx/gfx_context.c`.
+  - Added asset-free CI unit/synthetic isolation + `--require-assets` strict local validation to `tests/test_*.c`, and added `--smoke` mode to `main_menu.c`, `main_gameplay.c`, and `main_ext.c`.
+- **Executed Phase 5 Step 5A (`android/` NDK + `NativeActivity` App Scaffold):**
+  - Created `include/fuel_android.h`, `src/platform/android_bridge.c`, `tests/test_android_bridge.c`, and Gradle/NDK scaffold (`android/settings.gradle.kts`, `android/build.gradle.kts`, `android/app/build.gradle.kts`, `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/cpp/CMakeLists.txt`, `android/app/src/main/cpp/android_main.c`).
+  - Updated `CMakeLists.txt` (`FUEL_BUILD_HARNESSES` option + `test_fuel_android_bridge` + `--smoke` CTest cases) and `.github/workflows/build.yml` (added `android-ndk-arm64` NDK `libfuel_android.so` build job + `--smoke` `qemu-aarch64` checks).
+
+### 3. Verification Results
+- All 9 C11 targets compiled with zero warnings under `-O3 -DNDEBUG -Wall -Wextra -Werror -pedantic`.
+- Both asset-free CI simulation (`build/empty_ci` + `--smoke`) and full real-asset verification (`--require-assets` across `test_fuel_core`, `test_fuel_menu`, `test_fuel_gameplay`, `test_fuel_ext`, `test_fuel_android_bridge`) and `python3 -m py_compile _tools/*.py` passed cleanly.
+- **Current Status:** Phase 5 Step 5A implemented; pushing and verifying live GitHub Actions workflow status next.
+
+### 4. Next Step (According to `plan.md`)
+- Proceed to **Phase 5 — Step 5B (`Scoped Storage SAF & External PC Asset Locator`)** once GitHub Actions CI confirms green across `x86_64`, `arm64`, and `android-ndk-arm64`.

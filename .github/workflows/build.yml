@@ -1,4 +1,4 @@
-name: Build & Test Portable FUEL Runtime (x86_64 & ARM64)
+name: Build & Test Portable FUEL Runtime (x86_64, ARM64 & Android NDK)
 
 on:
   push:
@@ -65,6 +65,28 @@ jobs:
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_menu .
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_gameplay .
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_ext .
-          qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_menu_harness . --backend headless
-          qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_gameplay_harness . --backend headless --frames 30
-          qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_ext_harness .
+          qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_android_bridge .
+          qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_menu_harness . --backend headless --smoke
+          qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_gameplay_harness . --backend headless --frames 30 --smoke
+          qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_ext_harness . --smoke
+
+  android-ndk-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build cmake
+
+      - name: Build libfuel_android.so (arm64-v8a) with preinstalled Android NDK
+        run: |
+          NDK_DIR="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
+          test -n "$NDK_DIR"
+          cmake -S android/app/src/main/cpp -B build-android-arm64 -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="${NDK_DIR}/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DANDROID_NDK="${NDK_DIR}" \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-android-arm64
+          ls -lh build-android-arm64/libfuel_android.so

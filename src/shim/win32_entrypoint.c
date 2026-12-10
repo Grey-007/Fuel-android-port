@@ -43,6 +43,33 @@ static bool equals_ignore_case(const char *a, const char *b) {
     return *a == '\0' && *b == '\0';
 }
 
+static bool copy_checked(char *dst, size_t cap, const char *src) {
+    if (!dst || !src || cap == 0u) {
+        return false;
+    }
+    size_t len = strlen(src);
+    if (len >= cap) {
+        return false;
+    }
+    memcpy(dst, src, len + 1u);
+    return true;
+}
+
+static bool join_two(char *dst, size_t cap, const char *a, const char *b) {
+    if (!dst || !a || !b || cap == 0u) {
+        return false;
+    }
+    size_t la = strlen(a);
+    size_t lb = strlen(b);
+    if (la + 1u + lb >= cap) {
+        return false;
+    }
+    memcpy(dst, a, la);
+    dst[la] = '/';
+    memcpy(dst + la + 1u, b, lb + 1u);
+    return true;
+}
+
 static bool find_child_ci(const char *dir_path, const char *target_name, char *matched, size_t cap) {
     DIR *dir = opendir(dir_path);
     if (!dir) {
@@ -51,9 +78,9 @@ static bool find_child_ci(const char *dir_path, const char *target_name, char *m
     struct dirent *ent = NULL;
     while ((ent = readdir(dir)) != NULL) {
         if (equals_ignore_case(ent->d_name, target_name)) {
-            int n = snprintf(matched, cap, "%s", ent->d_name);
+            bool ok = copy_checked(matched, cap, ent->d_name);
             closedir(dir);
-            return n > 0 && (size_t)n < cap;
+            return ok;
         }
     }
     closedir(dir);
@@ -71,8 +98,7 @@ bool fuel_resolve_asset_path(
     }
 
     char current[1024];
-    int n = snprintf(current, sizeof(current), "%s", asset_root);
-    if (n <= 0 || (size_t)n >= sizeof(current)) {
+    if (!copy_checked(current, sizeof(current), asset_root) || current[0] == '\0') {
         return false;
     }
 
@@ -120,11 +146,10 @@ bool fuel_resolve_asset_path(
         }
 
         char next[1024];
-        int written = snprintf(next, sizeof(next), "%s/%s", current, real_seg);
-        if (written <= 0 || (size_t)written >= sizeof(next)) {
+        if (!join_two(next, sizeof(next), current, real_seg)) {
             return false;
         }
-        memcpy(current, next, (size_t)written + 1);
+        memcpy(current, next, strlen(next) + 1u);
 
         if (!slash) {
             break;
@@ -135,8 +160,7 @@ bool fuel_resolve_asset_path(
         }
     }
 
-    int final_len = snprintf(out_path, out_cap, "%s", current);
-    return final_len > 0 && (size_t)final_len < out_cap;
+    return copy_checked(out_path, out_cap, current) && out_path[0] != '\0';
 }
 
 bool fuel_entrypoint_init(const char *asset_root) {

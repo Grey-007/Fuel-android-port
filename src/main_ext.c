@@ -6,19 +6,22 @@
 int main(int argc, char **argv) {
     const char *asset_root = ".";
     const char *override_file = NULL;
+    bool smoke_mode = false;
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--overrides") == 0 && i + 1 < argc) {
             override_file = argv[++i];
+        } else if (strcmp(argv[i], "--smoke") == 0) {
+            smoke_mode = true;
         } else if (argv[i][0] != '-') {
             asset_root = argv[i];
         } else {
-            fprintf(stderr, "Usage: %s [asset_root] [--overrides <manifest>]\n", argv[0]);
+            fprintf(stderr, "Usage: %s [asset_root] [--overrides <manifest>] [--smoke]\n", argv[0]);
             return 2;
         }
     }
 
     printf("=== FUEL Milestone 4D Extensibility, GPU Probe & Override Harness ===\n");
-    if (!fuel_entrypoint_init(asset_root)) {
+    if (!smoke_mode && !fuel_entrypoint_init(asset_root)) {
         fprintf(stderr, "FAIL: fuel_entrypoint_init(%s)\n", asset_root);
         return 1;
     }
@@ -45,7 +48,8 @@ int main(int argc, char **argv) {
 
     /* 2. Inspect real BIKE.DPC 0x52f79f96 rig descriptor & 0x329ecce8 pool mesh chunk */
     char bike_path[1024];
-    if (fuel_resolve_asset_path(asset_root, "DATAS\\BIKE.DPC", bike_path, sizeof(bike_path))) {
+    if (!smoke_mode
+        && fuel_resolve_asset_path(asset_root, "DATAS\\BIKE.DPC", bike_path, sizeof(bike_path))) {
         FuelDpcBlockObjects blk0;
         if (fuel_dpc_load_block0_objects(bike_path, &blk0)) {
             uint32_t rig_count = 0u, wheel_rigs = 0u;
@@ -77,7 +81,19 @@ int main(int argc, char **argv) {
     /* 3. Data-driven vehicle cloning + VehiclePP overrides + A/B handling benchmark */
     char vp_path[1024];
     FuelVehicleCatalog cat;
-    if (!fuel_resolve_asset_path(asset_root, "Param\\VehiclesParam.tsc", vp_path, sizeof(vp_path))
+    memset(&cat, 0, sizeof(cat));
+    FuelVehicleSlot smoke_base;
+    memset(&smoke_base, 0, sizeof(smoke_base));
+    if (smoke_mode) {
+        snprintf(smoke_base.mesh_id, sizeof(smoke_base.mesh_id), "MESH_ID_MUSCLE_ROAD_6");
+        smoke_base.params[2] = 1500.0f;
+        smoke_base.present[2] = 1u;
+        smoke_base.params[6] = 1.45f;
+        smoke_base.present[6] = 1u;
+        smoke_base.param_count = 3u;
+        cat.items = &smoke_base;
+        cat.count = 1u;
+    } else if (!fuel_resolve_asset_path(asset_root, "Param\\VehiclesParam.tsc", vp_path, sizeof(vp_path))
         || !fuel_vehicle_load_catalog(vp_path, &cat)) {
         fprintf(stderr, "FAIL: load VehiclesParam.tsc\n");
         return 1;
@@ -131,6 +147,8 @@ int main(int argc, char **argv) {
         stages[2].active_entries, stages[2].total_entries);
 
     fuel_override_free(&overrides);
-    fuel_vehicle_free_catalog(&cat);
+    if (!smoke_mode) {
+        fuel_vehicle_free_catalog(&cat);
+    }
     return 0;
 }

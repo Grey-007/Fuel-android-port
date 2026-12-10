@@ -18,8 +18,18 @@ static void safe_copy(char *dst, size_t cap, const char *src) {
 }
 
 static bool join_shader_path(const char *dir, const char *file, char *out, size_t cap) {
-    int written = snprintf(out, cap, "%s/%s", dir, file);
-    return written > 0 && (size_t)written < cap;
+    if (!dir || !file || !out || cap == 0u) {
+        return false;
+    }
+    size_t ld = strlen(dir);
+    size_t lf = strlen(file);
+    if (ld == 0u || lf == 0u || ld + 1u + lf >= cap) {
+        return false;
+    }
+    memcpy(out, dir, ld);
+    out[ld] = '/';
+    memcpy(out + ld + 1u, file, lf + 1u);
+    return true;
 }
 
 static bool is_ident_char(unsigned char ch) {

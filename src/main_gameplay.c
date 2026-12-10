@@ -39,6 +39,7 @@ int main(int argc, char **argv) {
     uint32_t frames = 120u;
     float res_scale = 1.0f;
     FuelGfxBackendKind backend = FUEL_GFX_BACKEND_AUTO;
+    bool smoke_mode = false;
 
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--width") == 0 && i + 1 < argc) {
@@ -55,6 +56,8 @@ int main(int argc, char **argv) {
             vehicle_id = argv[++i];
         } else if (strcmp(argv[i], "--dump-ppm") == 0 && i + 1 < argc) {
             dump_ppm = argv[++i];
+        } else if (strcmp(argv[i], "--smoke") == 0) {
+            smoke_mode = true;
         } else if (argv[i][0] != '-') {
             asset_root = argv[i];
         } else {
@@ -64,7 +67,7 @@ int main(int argc, char **argv) {
     }
 
     printf("=== FUEL Milestone 4C Gameplay Streaming & Simulation Harness ===\n");
-    if (!fuel_entrypoint_init(asset_root)) {
+    if (!smoke_mode && !fuel_entrypoint_init(asset_root)) {
         fprintf(stderr, "FAIL: fuel_entrypoint_init(%s)\n", asset_root);
         return 1;
     }
@@ -88,7 +91,8 @@ int main(int argc, char **argv) {
     memset(&world_tex, 0, sizeof(world_tex));
     bool has_world_tex = false;
 
-    if (fuel_resolve_asset_path(asset_root, "WORLD\\USA1.DPC", usa1_path, sizeof(usa1_path))
+    if (!smoke_mode
+        && fuel_resolve_asset_path(asset_root, "WORLD\\USA1.DPC", usa1_path, sizeof(usa1_path))
         && fuel_dpc_open_streaming_pool(usa1_path, &usa1_sp)) {
         printf("WORLD/USA1.DPC StreamingPool: off=0x%llx first_sec=0x%x max_sec=0x%x\n",
             (unsigned long long)usa1_sp.pool_offset,
@@ -103,7 +107,8 @@ int main(int argc, char **argv) {
         }
     }
 
-    if (fuel_resolve_asset_path(asset_root, "DATAS\\BIKE.DPC", bike_path, sizeof(bike_path))
+    if (!smoke_mode
+        && fuel_resolve_asset_path(asset_root, "DATAS\\BIKE.DPC", bike_path, sizeof(bike_path))
         && fuel_dpc_open_streaming_pool(bike_path, &bike_sp)) {
         printf("DATAS/BIKE.DPC StreamingPool: off=0x%llx first_sec=0x%x max_sec=0x%x\n",
             (unsigned long long)bike_sp.pool_offset,
@@ -111,32 +116,40 @@ int main(int argc, char **argv) {
             bike_sp.max_sector);
     }
 
-    /* 2. Load Param/VehiclesParam.tsc (VehiclePP 0..678) & clone.tsc */
+    /* 2. Load Param/VehiclesParam.tsc (VehiclePP 0..678) & clone.tsc (or synthetic smoke slot) */
     char vp_path[1024];
     char clone_path[1024];
     FuelVehicleCatalog veh_cat;
     FuelCloneTable clone_tbl;
-    if (!fuel_resolve_asset_path(asset_root, "Param\\VehiclesParam.tsc", vp_path, sizeof(vp_path))
-        || !fuel_vehicle_load_catalog(vp_path, &veh_cat)) {
-        fprintf(stderr, "FAIL: load Param/VehiclesParam.tsc\n");
-        fuel_dpc_free_object(&world_tex);
-        fuel_gfx_destroy_context(&gfx);
-        return 1;
+    memset(&veh_cat, 0, sizeof(veh_cat));
+    memset(&clone_tbl, 0, sizeof(clone_tbl));
+    const FuelVehicleSlot *slot = NULL;
+
+    if (!smoke_mode) {
+        if (!fuel_resolve_asset_path(asset_root, "Param\\VehiclesParam.tsc", vp_path, sizeof(vp_path))
+            || !fuel_vehicle_load_catalog(vp_path, &veh_cat)) {
+            fprintf(stderr, "FAIL: load Param/VehiclesParam.tsc\n");
+            fuel_dpc_free_object(&world_tex);
+            fuel_gfx_destroy_context(&gfx);
+            return 1;
+        }
+        if (!fuel_resolve_asset_path(asset_root, "clone.tsc", clone_path, sizeof(clone_path))
+            || !fuel_clone_load_table(clone_path, &clone_tbl)) {
+            fprintf(stderr, "FAIL: load clone.tsc\n");
+            fuel_vehicle_free_catalog(&veh_cat);
+            fuel_dpc_free_object(&world_tex);
+            fuel_gfx_destroy_context(&gfx);
+            return 1;
+        }
+        slot = fuel_vehicle_find_by_mesh(&veh_cat, vehicle_id);
+        if (!slot) {
+            slot = &veh_cat.items[0];
+        }
+        printf("Loaded %zu vehicles & %zu cloneclass rules | Active='%s' mass=%.1f kg\n",
+            veh_cat.count, clone_tbl.count, slot->mesh_id, slot->params[2]);
+    } else {
+        printf("Smoke mode: using synthetic baseline vehicle slot\n");
     }
-    if (!fuel_resolve_asset_path(asset_root, "clone.tsc", clone_path, sizeof(clone_path))
-        || !fuel_clone_load_table(clone_path, &clone_tbl)) {
-        fprintf(stderr, "FAIL: load clone.tsc\n");
-        fuel_vehicle_free_catalog(&veh_cat);
-        fuel_dpc_free_object(&world_tex);
-        fuel_gfx_destroy_context(&gfx);
-        return 1;
-    }
-    const FuelVehicleSlot *slot = fuel_vehicle_find_by_mesh(&veh_cat, vehicle_id);
-    if (!slot) {
-        slot = &veh_cat.items[0];
-    }
-    printf("Loaded %zu vehicles & %zu cloneclass rules | Active='%s' mass=%.1f kg\n",
-        veh_cat.count, clone_tbl.count, slot->mesh_id, slot->params[2]);
 
     /* 3. Initialize DINPUT8 / XINPUT1_3 / WINMM timer + fixed 60 Hz vehicle step */
     FuelDInput8State di;

@@ -125,3 +125,76 @@
 - [x] Milestone 4B `menu` graphics context abstraction, HLSL/DPC/Interface menu harness, and `binkw32`/`DSOUND`/`xlive` stubs verified on Android ARM64.
 - [x] Milestone 4C `gameplay` runtime bring-up, benchmarks, and final `explanation.md` entry committed.
 - [x] Milestone 4D `extensibility` live Vulkan GPU feature query, non-destructive override system, and mesh/rig diagnostics verified on Android ARM64.
+
+
+---
+
+## Phase 5: Android NDK Toolchain, JNI Bridge & `NativeActivity` App Shell
+**Status:** 🔄 **In Progress — Step 5A Complete, Step 5B Next**
+
+### Entry Criteria
+- Phase 4 baseline & extensibility modules (`fuel_core` C11 static library, Vulkan/GLES/headless capability probe, `.DPC`/`StreamingPool`, `VehiclesParam.tsc`/`clone.tsc`, and tests) passing natively and under `-O3 -DNDEBUG` asset-free CI simulation. *(Satisfied.)*
+
+### Objectives
+1. **Step 5A — Android NDK / Gradle APK Scaffold (`android/`) (Completed):**
+   - Added Gradle + Android NDK CMake project (`android/settings.gradle.kts`, `android/build.gradle.kts`, `android/app/build.gradle.kts`, `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/cpp/CMakeLists.txt`, `android/app/src/main/cpp/android_main.c`) compiling `fuel_core` into `libfuel_android.so` targeting `arm64-v8a` with zero bundled copyrighted assets.
+   - Implemented clean C11 platform bridge (`include/fuel_android.h`, `src/platform/android_bridge.c`, `tests/test_android_bridge.c`) handling `APP_CMD_INIT_WINDOW` / `WINDOW_RESIZED` / `TERM_WINDOW` / `RESUME` / `PAUSE`, dynamic viewport updates (`FuelUiViewport`), and multi-touch control zone mapping.
+   - Added `android-ndk-arm64` job to `.github/workflows/build.yml` verifying `libfuel_android.so` links cleanly against NDK API 24+.
+2. **Step 5B — Scoped Storage (`SAF`) & External PC Asset Locator (Next):**
+   - Implement Android Storage Access Framework (`ACTION_OPEN_DOCUMENT_TREE`) + Java/Kotlin helper or external app-files folder selector so users point the app to their legal PC `FUEL` data copy (`DATAS/`, `WORLD/`, `Param/`, `GameTsc/`, `shaders/`) without duplicating 3.82 GiB of archives internally.
+   - Map `SAF` URIs / `/proc/self/fd` or POSIX directory roots cleanly into `fuel_resolve_asset_path` with zero `..` traversal.
+3. **Step 5C — Touch Overlay & Android `GameController` Input Bridge:**
+   - Route Android `AMotionEvent` multi-touch steering/throttle/brake/handbrake zones (dynamically anchored via `FuelUiViewport`) and Android hardware gamepad axes/triggers (`AInputEvent` `AINPUT_SOURCE_GAMEPAD`/`JOYSTICK`) into `FuelDInput8State` & `FuelXInputState`.
+
+### Exit Criteria
+- [ ] `android/` CMake/NDK `libfuel_android.so` builds cleanly locally & in GitHub Actions CI.
+- [ ] `NativeActivity` boots on Android (`arm64-v8a`), resolves external `<asset_root>`, and reads touch/gamepad input without crashing.
+
+---
+
+## Phase 6: Live Vulkan Swapchain, Real `.DPC` Geometry/Textures & SPIR-V Shaders
+**Status:** ⏳ **Pending Phase 5 Completion**
+
+### Objectives
+1. **Step 6A — Live `VkSurfaceKHR` / `VkSwapchainKHR` Renderer (`Adreno 650` TBDR):**
+   - Implement `VK_KHR_android_surface` (and portable X11/Wayland/headless surface hooks), `VkDevice` creation, single-subpass `VkRenderPass` (explicit `LOAD_OP_CLEAR`/`DONT_CARE` + `STORE_OP_STORE` for TBDR GMEM efficiency), double/triple-buffered swapchain, and runtime resolution scale (`1.0×` / `0.75×` / `0.5×`) + frame-pacing divisors (`60` / `72` / `120` / `144 Hz`).
+2. **Step 6B — Texture Transcode Cache & HLSL -> SPIR-V Shader Pipeline:**
+   - Because live hardware probing verified `Adreno (TM) 650` reports `BC=no, ETC2=yes, ASTC=yes` in Vulkan, upload decoded `0x57b1f99e` DXT1/DXT5 textures to `VK_FORMAT_R8G8B8A8_UNORM` (with optional bounded UFS 3.1 ASTC/mipmap disk cache).
+   - Cross-compile `shaders/base.{vhl,phl}` and terrain/vehicle HLSL shaders (`hlsl_math.h`) to SPIR-V at build time (`dxc` / `glslangValidator` in CI) matching Direct3D 9 uniform constants (`VIEWPORT_RDR_CENTER`, `FOG_COLOR`).
+3. **Step 6C — Real `0x329ecce8` Mesh, `0x52f79f96` Rig & `LMENU.DPC` Menu Rendering:**
+   - Decode vertex/index buffers (`0x329ecce8`) and rig transforms (`0x52f79f96`, `WHEELF`/`SUSP_*`) into Vulkan vertex/index buffers, and render interactive `GameTsc/Interface/*.tsc` menus on GPU.
+
+### Exit Criteria
+- [ ] Interactive `GameTsc/Interface/` menus + `LMENU.DPC` render live at 60+ fps on `VK_KHR_android_surface`.
+- [ ] 3D vehicle chassis, wheels, and terrain chunks stream from `BIKE.DPC`/`USA1.DPC` cleanly over Vulkan.
+
+---
+
+## Phase 7: Static Recompilation (`FUEL.exe` -> ARM64), Audio/Video & World Loop
+**Status:** ⏳ **Pending Phase 6 Completion**
+
+### Objectives
+1. **Step 7A — Ghidra Function Boundary Export & Static Recompilation Lifting:**
+   - Analyze `FUEL.exe` (`x86` PE32, `ImageBase 0x00400000`, `EntryPoint RVA 0x004b476a`) in Ghidra cleanly, mapping initialization, Direct3D 9 submission, `VehiclePP 0..678` vehicle physics update, and world `StreamingPool` manager functions into `recomp_dispatch.c` / `recomp-kit`.
+2. **Step 7B — Production Audio, Video & Offline Profile Backends:**
+   - Replace `DSOUND.dll` stubs with Android `AAudio`/`Oboe` low-latency `.sdx`/PCM streaming; implement `binkw32` `.bik` frame playback or synchronized cutscene skip fallback; persist `Profiles/xLiveLess` save/profile state inside Android app storage.
+3. **Step 7C — Asynchronous `StreamingPool` World Paging & `60 Hz` Physics Lock:**
+   - Run bounded background UFS 3.1 I/O worker (`<= 64 MiB` cache budget) while keeping vehicle suspension/grip physics locked to deterministic `60 Hz` fixed ticks across any display refresh rate.
+
+### Exit Criteria
+- [ ] Lifted game entrypoint reaches interactive main menu, garage vehicle selection, and drivable USA map session.
+- [ ] Zero unbounded memory leaks or handling drift across 60 / 120 / 144 Hz refresh targets.
+
+---
+
+## Phase 8: APK Packaging, Release Signing & Multi-Device Playability Validation
+**Status:** ⏳ **Pending Phase 7 Completion**
+
+### Objectives
+1. **Step 8A — Reproducible CI APK Build & Signed Release Artifacts:**
+   - Add `.github/workflows/android-apk.yml` producing clean debug & keystore-signed release `.apk` artifacts (`arm64-v8a`, zero copyrighted game files packaged).
+2. **Step 8B — Xiaomi Pad 6 Primary Benchmark & Multi-Device Compatibility Pass:**
+   - Validate sustained 30-minute gameplay on **Xiaomi Pad 6** (`2880×1800` `16:10`, thermal/FPS telemetry at `0.75×` and `1.0×` scale, `60`/`120 Hz`), plus secondary validation on a standard `16:9`/`20:9` Android device/emulator to confirm non-hardcoded UI/input/storage behavior.
+
+### Exit Criteria
+- [ ] Playable `Fuel-android-port` `.apk` installs and runs end-to-end with user-supplied PC `FUEL` data on Xiaomi Pad 6 and secondary Android hardware.

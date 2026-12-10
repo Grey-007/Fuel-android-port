@@ -15,7 +15,7 @@ static int g_gp_failures = 0;
         }                                                                      \
     } while (0)
 
-static void test_streaming_pool(const char *asset_root) {
+static void test_streaming_pool_real(const char *asset_root) {
     char bike_path[1024];
     char usa1_path[1024];
     CHECK(fuel_resolve_asset_path(asset_root, "DATAS\\BIKE.DPC", bike_path, sizeof(bike_path)),
@@ -36,7 +36,6 @@ static void test_streaming_pool(const char *asset_root) {
     CHECK(bike_obj.payload_size == 0x16852u, "BIKE pool geometry byte count exact");
     fuel_dpc_free_object(&bike_obj);
 
-    /* Cap enforcement check */
     CHECK(!fuel_dpc_read_pool_object(bike_path, 0x1df01u, 64u, &bike_obj),
         "reject oversized pool read beyond max_bytes cap");
 
@@ -55,7 +54,7 @@ static void test_streaming_pool(const char *asset_root) {
     fuel_dpc_free_object(&tex_obj);
 }
 
-static void test_vehicles_and_clone(const char *asset_root) {
+static void test_vehicles_and_clone_real(const char *asset_root) {
     char vp_path[1024];
     char clone_path[1024];
     CHECK(fuel_resolve_asset_path(asset_root, "Param\\VehiclesParam.tsc", vp_path, sizeof(vp_path)),
@@ -82,8 +81,7 @@ static void test_vehicles_and_clone(const char *asset_root) {
     fuel_clone_free_table(&tbl);
 }
 
-static void test_timestep_input_and_scene3d(const char *asset_root) {
-    (void)asset_root;
+static void test_timestep_input_and_scene3d(void) {
     FuelDInput8State di;
     FuelXInputState xi;
     FuelWinmmTimer tm;
@@ -91,7 +89,7 @@ static void test_timestep_input_and_scene3d(const char *asset_root) {
     CHECK(fuel_xinput_init(&xi), "XInput init");
     CHECK(fuel_winmm_time_set_event(&tm, 16u), "timeSetEvent 16ms");
 
-    xi.thumb_lx[0] = 1000; /* inside 12% deadzone -> 0 steer */
+    xi.thumb_lx[0] = 1000;
     xi.right_trigger[0] = 255u;
     FuelInputState in_xi;
     CHECK(fuel_xinput_get_state(&xi, 0u, &in_xi), "XInputGetState player 0");
@@ -99,13 +97,11 @@ static void test_timestep_input_and_scene3d(const char *asset_root) {
         "deadzone & trigger normalization");
     CHECK(fuel_xinput_set_state(&xi, 0u, 12000u, 24000u), "XInputSetState rumble");
 
-    /* Merge keyboard steer D key (0x20) with XInput throttle */
     fuel_dinput8_set_key(&di, 0x20u, true);
     FuelInputState merged;
     fuel_xinput_sample_merged(&di, &xi, 0u, &merged);
     CHECK(merged.throttle > 0.99f && merged.steer > 0.99f, "merged keyboard+gamepad input");
 
-    /* Fixed-timestep parity: 2.0s @ 60 Hz vs 144 Hz display frames produce identical physics steps */
     FuelSimClock c60, c144;
     FuelVehicleSimState s60, s144;
     fuel_sim_clock_init(&c60, 60.0, 1.0f);
@@ -150,10 +146,27 @@ static void test_timestep_input_and_scene3d(const char *asset_root) {
 }
 
 int main(int argc, char **argv) {
-    const char *asset_root = (argc > 1) ? argv[1] : ".";
-    test_streaming_pool(asset_root);
-    test_vehicles_and_clone(asset_root);
-    test_timestep_input_and_scene3d(asset_root);
+    const char *asset_root = ".";
+    bool require_assets = false;
+    for (int i = 1; i < argc; ++i) {
+        if (strcmp(argv[i], "--require-assets") == 0) {
+            require_assets = true;
+        } else if (argv[i][0] != '-') {
+            asset_root = argv[i];
+        }
+    }
+
+    test_timestep_input_and_scene3d();
+
+    if (fuel_entrypoint_init(asset_root)) {
+        test_streaming_pool_real(asset_root);
+        test_vehicles_and_clone_real(asset_root);
+    } else if (require_assets) {
+        CHECK(false, "required FUEL game assets missing from asset_root");
+    } else {
+        printf("[INFO] real game assets not present in '%s'; ran unit physics/input/3D checks only.\n", asset_root);
+    }
+
     if (g_gp_failures > 0) {
         fprintf(stderr, "FAILED %d assertions\n", g_gp_failures);
         return 1;
