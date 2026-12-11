@@ -1062,3 +1062,24 @@
 
 ### 3. Next Step (According to `docs/plan.md`)
 - Verify `.github/workflows/android-apk.yml` passes and uploads `FuelPortable-arm64-apks` cleanly so the user can install and test on Xiaomi Pad 6 (**Step 8B**).
+
+
+---
+
+## Entry #034 — `2026-12-11T00:08:00Z` | Release Automation & `v1.0.0-beta` Git Tag / GitHub Release
+
+### 1. Requested
+- Tag this version **`v1.0.0-beta`** and publish a GitHub Release with attached signed Android `.apk` files via GitHub Actions.
+
+### 2. Commands & Actions Executed
+- **Updated:**
+  - `.github/workflows/android-apk.yml`: added `permissions: contents: write` and a `Publish GitHub Release on Tag` step (`if: startsWith(github.ref, 'refs/tags/v')`) using `gh release create` (`--prerelease` for `-alpha`/`-beta`/`-rc`) to attach `FuelPortable-arm64-debug.apk` and `FuelPortable-arm64-release-signed.apk`.
+  - `android/app/build.gradle.kts`: bumped `versionCode = 3` and `versionName = "1.0.0-beta"`.
+  - `docs/plan.md`, `README.md`, and `docs/explanation.md` (Entry #034).
+
+### 3. Verification & Release Publishing
+- Verified previous APK CI run `48677510335` (`42773f0`) completed cleanly and produced `FuelPortable-arm64-apks` (`119,833` B).
+- Committed release metadata, created annotated Git tag `v1.0.0-beta`, pushed `master` and tag `v1.0.0-beta` to GitHub, triggering `.github/workflows/android-apk.yml` release publication.
+
+### 4. Next Step (According to `docs/plan.md`)
+- Install & test `v1.0.0-beta` APK on Xiaomi Pad 6 and secondary Android hardware (**Phase 8 — Step 8B**).
