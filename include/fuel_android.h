@@ -74,6 +74,8 @@ typedef struct FuelAndroidConfig {
     bool show_cpu;
 } FuelAndroidConfig;
 
+typedef struct FuelX86Vm FuelX86Vm;
+
 typedef struct FuelAndroidRuntime {
     FuelAndroidLifecycleState lifecycle;
     bool has_window;
@@ -85,6 +87,9 @@ typedef struct FuelAndroidRuntime {
     FuelUiViewport ui_viewport;
     char asset_root[512];
     bool assets_mounted;
+    char exe_path[512];
+    bool x86_vm_active;
+    FuelX86Vm *x86_vm;
     FuelDInput8State dinput;
     FuelXInputState xinput;
     bool controller_connected;
@@ -185,6 +190,8 @@ size_t fuel_android_tick_frame(
     const FuelAndroidTouchPoint *touches,
     size_t touch_count
 );
+
+bool fuel_android_try_boot_vm(FuelAndroidRuntime *rt);
 
 void fuel_android_shutdown(FuelAndroidRuntime *rt);
 

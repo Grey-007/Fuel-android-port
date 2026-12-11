@@ -1129,3 +1129,27 @@
 
 ### 3. Next Step (According to `docs/plan.md`)
 - Verify `v1.0.1-beta` GitHub Release & CI runs pass cleanly, then collect user hardware test results on Xiaomi Pad 6 (`Step 8B`) toward lifting the full interactive game entrypoint (`FUEL.exe` static recompilation expansion).
+
+
+---
+
+## Entry #037 — `2026-12-11T11:42:00Z` | Real `FUEL.exe` PE32/x86 VM Integration & Real `LMENU.DPC`/`BIKE.DPC`/`GameTsc` Vulkan Scene (`v1.0.2-beta`)
+
+### 1. Requested
+- Remove the placeholder sunset/desert/cartoon-buggy preview from the Vulkan view (`src/gfx/vk_live_draw.c`) and advance real `FUEL.exe` execution + real game assets inside the Android ARM64 port (`v1.0.2-beta`, remaining `-beta` until verified on Xiaomi Pad 6).
+
+### 2. Commands & Actions Executed
+- **Built & Verified PE32 `i386` + Win32/D3D9/XLive VM (`include/fuel_x86_vm.h`, `src/shim/x86_pe_loader.c`, `src/shim/x86_vm.c`, `tests/test_x86_vm.c`):**
+  - Expanded VM guest memory to `128 MiB` with an isolated COM object/vtable region (`0x07E00000..0x08000000`), `HeapReAlloc(HEAP_REALLOC_IN_PLACE_ONLY)` handling, `GlobalMemoryStatusEx` / virtual 56-byte `config.opt` bypass, `D3DCAPS9`/`D3DADAPTER_IDENTIFIER9` + `IDirect3D9`/`IDirect3DDevice9` + `ID3DXConstantTable` + `DINPUT8`/`DSOUND`/`XINPUT1_3`/`binkw32`/`xlive` stubs, cooperative multi-threading (`FuelVmThread threads[4]`), 16-bit `0x66` ALU flags, `SHLD`/`SHRD`, `BSF`/`BSR`, and `BT`/`BTS`/`BTR`/`BTC` (`0x0F 0xA3/AB/B3/BB/BA`).
+- **Removed Placeholder Desert/Buggy Art & Wired Real FUEL Assets + `FuelX86Vm` (`include/fuel_vk_live.h`, `src/gfx/vk_live_draw.c`, `include/fuel_android.h`, `src/platform/asset_locator.c`, `src/platform/android_bridge.c`, `CMakeLists.txt`):**
+  - Replaced `src/gfx/vk_live_draw.c` sunset/mesa/road/buggy geometry with an obsidian viewport reference grid, 3D wireframe projection of decoded `DATAS/BIKE.DPC` (`0x329ecce8`) triangles, `GameTsc/Interface` menu cards (`TopMenu.tsc` / fallback), live `DATAS/LMENU.DPC` (`0x57b1f99e` BC1 -> RGBA8) Vulkan texture sampling (`lmenu_desc_set`), and auto-hiding touch pads.
+  - Added `fuel_android_try_boot_vm` (`FuelX86Vm *x86_vm`) into `FuelAndroidRuntime`, stepping `FUEL.exe` during `fuel_android_tick_frame` and appending `EXE <M>M d<draws> p<presents>` to `telemetry.hud_text` when `FUEL.exe` is present.
+  - Added `src/shim/x86_pe_loader.c`, `src/shim/x86_vm.c`, and `test_fuel_x86_vm` to `CMakeLists.txt` (including CI-safe skip behavior when `FUEL.exe` is absent).
+- **Versioning & Docs:** Bumped `android/app/build.gradle.kts` (`versionCode = 6`, `versionName = "1.0.2-beta"`) and updated `README.md`, `docs/plan.md`, `docs/SETUP.md`, and `docs/explanation.md`.
+
+### 3. Verification Results
+- Compiled all 29 `fuel_core` C11 sources (`-std=c11 -O3 -DNDEBUG -Wall -Wextra -Werror -pedantic`) cleanly with zero warnings, and built + passed all 12 unit tests (`test_core`, `test_menu`, `test_gameplay`, `test_ext`, `test_android_bridge`, `test_vulkan_swapchain`, `test_spirv_tex`, `test_vk_mesh_menu`, `test_recomp_lift`, `test_audio_profile`, `test_async_stream`, `test_x86_vm`) plus 3 headless smoke harnesses (`main_menu`, `main_gameplay`, `main_ext`).
+- Verified `./build/test_x86_vm /tmp` (`ALL x86 PE32 VM tests PASSED!` with CI-safe asset skip) and `./build/test_x86_vm . --full` (`steps=1200000000 win32_calls=4730704 heap=40661KB eip=0x0083b363 stop='' file='CF:C:\FUEL\PARAM\PP000.TSC' d3d9=1 dev=1 draws=90984 presents=4136 msgbox=''`).
+
+### 4. Next Step (According to `docs/plan.md`)
+- Tag & release `v1.0.2-beta` via GitHub Actions CI, then install & benchmark `FuelPortable-arm64-*.apk` on Xiaomi Pad 6 (**Phase 8 — Step 8B**), and progressively bridge `IDirect3DDevice9` vertex/index/draw calls from `FuelX86Vm` directly into Vulkan geometry buffers.

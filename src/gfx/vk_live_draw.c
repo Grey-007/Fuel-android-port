@@ -196,21 +196,25 @@ bool fuel_vk_live_scene_init(FuelVkLiveScene *sc, FuelVkRenderer *vk) {
         return false;
     }
 
-    VkDescPoolSzABI psz = {1u, 1u};
-    VkDescPoolCreateABI dpci = {33u, NULL, 0u, 1u, 1u, &psz};
+    VkDescPoolSzABI psz = {1u, 2u};
+    VkDescPoolCreateABI dpci = {33u, NULL, 0u, 2u, 1u, &psz};
     VkDescSetAllocABI dsai = {34u, NULL, 0u, 1u, &sc->dsl};
     if (pfn_cdp(vk->device, &dpci, NULL, &sc->desc_pool) != 0) {
         fuel_vk_live_scene_destroy(sc, vk);
         return false;
     }
     dsai.descriptorPool = sc->desc_pool;
-    if (pfn_ads(vk->device, &dsai, &sc->desc_set) != 0) {
+    if (pfn_ads(vk->device, &dsai, &sc->desc_set) != 0
+        || pfn_ads(vk->device, &dsai, &sc->lmenu_desc_set) != 0) {
         fuel_vk_live_scene_destroy(sc, vk);
         return false;
     }
     VkDescImgInfoABI img_inf = {sc->white_tex.sampler, sc->white_tex.image_view, 5u}; /* SHADER_READ_ONLY_OPTIMAL */
-    VkWriteDSABI wds = {35u, NULL, sc->desc_set, 0u, 0u, 1u, 1u, &img_inf, NULL, NULL};
-    pfn_uds(vk->device, 1u, &wds, 0u, NULL);
+    VkWriteDSABI wds[2] = {
+        {35u, NULL, sc->desc_set, 0u, 0u, 1u, 1u, &img_inf, NULL, NULL},
+        {35u, NULL, sc->lmenu_desc_set, 0u, 0u, 1u, 1u, &img_inf, NULL, NULL}
+    };
+    pfn_uds(vk->device, 2u, wds, 0u, NULL);
 
     if (vk->render_pass != 0u) {
         sc->render_pass = vk->render_pass;
@@ -320,32 +324,92 @@ void fuel_vk_live_scene_destroy(FuelVkLiveScene *sc, FuelVkRenderer *vk) {
         if (sc->dsl && pfn_ddsl) pfn_ddsl(vk->device, sc->dsl, NULL);
         if (sc->vert_mod && pfn_dsm) pfn_dsm(vk->device, sc->vert_mod, NULL);
         if (sc->frag_mod && pfn_dsm) pfn_dsm(vk->device, sc->frag_mod, NULL);
+        fuel_vk_destroy_texture(vk, &sc->lmenu_tex);
         fuel_vk_destroy_texture(vk, &sc->white_tex);
     }
     memset(sc, 0, sizeof(*sc));
 }
 
+static uint32_t read_le32_live(const uint8_t *p) {
+    return (uint32_t)p[0]
+        | ((uint32_t)p[1] << 8)
+        | ((uint32_t)p[2] << 16)
+        | ((uint32_t)p[3] << 24);
+}
+
 void fuel_vk_live_try_load_bike_mesh(FuelVkLiveScene *sc, const char *asset_root) {
-    if (!sc || sc->has_bike_mesh || !asset_root || !*asset_root) {
+    fuel_vk_live_try_load_assets(sc, NULL, asset_root);
+}
+
+void fuel_vk_live_try_load_assets(FuelVkLiveScene *sc, FuelVkRenderer *vk, const char *asset_root) {
+    if (!sc || !asset_root || !*asset_root) {
         return;
     }
-    char bike_path[1024];
-    if (!fuel_resolve_asset_path(asset_root, "DATAS\\BIKE.DPC", bike_path, sizeof(bike_path))) {
-        return;
+    if (!sc->has_bike_mesh) {
+        char bike_path[1024];
+        if (fuel_resolve_asset_path(asset_root, "DATAS\\BIKE.DPC", bike_path, sizeof(bike_path))) {
+            FuelStreamingPoolHeader sp;
+            uint32_t sec = 0u;
+            if (fuel_dpc_open_streaming_pool(bike_path, &sp)
+                && fuel_dpc_find_pool_sector_by_class(bike_path, &sp, 0x329ecce8u, sp.max_sector, &sec)) {
+                FuelDpcObject mesh_obj;
+                memset(&mesh_obj, 0, sizeof(mesh_obj));
+                if (fuel_dpc_read_pool_object(bike_path, sec, 512u * 1024u, &mesh_obj)) {
+                    sc->has_bike_mesh = fuel_mesh_decode_pool_vertices(&mesh_obj, 600u, &sc->bike_mesh);
+                    fuel_dpc_free_object(&mesh_obj);
+                }
+            }
+        }
     }
-    FuelStreamingPoolHeader sp;
-    if (!fuel_dpc_open_streaming_pool(bike_path, &sp)) {
-        return;
+    if (!sc->has_menu_page) {
+        char page_path[1024];
+        if ((fuel_resolve_asset_path(asset_root, "GameTsc\\Interface\\TopMenu.tsc", page_path, sizeof(page_path))
+                || fuel_resolve_asset_path(asset_root, "GameTsc\\Interface\\HubChallengesDescription.tsc", page_path, sizeof(page_path)))
+            && fuel_menu_parse_tsc(page_path, &sc->menu_page)) {
+            sc->has_menu_page = true;
+        }
     }
-    uint32_t sec = 0u;
-    if (!fuel_dpc_find_pool_sector_by_class(bike_path, &sp, 0x329ecce8u, sp.max_sector, &sec)) {
-        return;
-    }
-    FuelDpcObject mesh_obj;
-    memset(&mesh_obj, 0, sizeof(mesh_obj));
-    if (fuel_dpc_read_pool_object(bike_path, sec, 512u * 1024u, &mesh_obj)) {
-        sc->has_bike_mesh = fuel_mesh_decode_pool_vertices(&mesh_obj, 120u, &sc->bike_mesh);
-        fuel_dpc_free_object(&mesh_obj);
+    if (vk && vk->stats.has_device && vk->device && !sc->has_lmenu_tex && sc->lmenu_desc_set) {
+        char lmenu_path[1024];
+        FuelDpcBlockObjects objs;
+        memset(&objs, 0, sizeof(objs));
+        if (fuel_resolve_asset_path(asset_root, "DATAS\\LMENU.DPC", lmenu_path, sizeof(lmenu_path))
+            && fuel_dpc_load_block0_objects(lmenu_path, &objs)) {
+            const FuelDpcObject *best_tex = NULL;
+            uint32_t best_area = 0u, best_w = 0u, best_h = 0u;
+            for (size_t i = 0u; i < objs.count; ++i) {
+                const FuelDpcObject *obj = &objs.items[i];
+                if (obj->header.class_crc == 0x57b1f99eu && obj->link_size >= 18u
+                    && obj->payload && obj->payload_size >= 2048u) {
+                    uint32_t tw = read_le32_live(obj->link_data + 6u);
+                    uint32_t th = read_le32_live(obj->link_data + 10u);
+                    if (tw >= 64u && th >= 64u && tw <= 1024u && th <= 1024u && (tw * th) > best_area) {
+                        best_area = tw * th;
+                        best_w = tw;
+                        best_h = th;
+                        best_tex = obj;
+                    }
+                }
+            }
+            if (best_tex) {
+                uint8_t *rgba = NULL;
+                size_t rgba_bytes = 0u;
+                if (fuel_gfx_decode_bc1_to_rgba8(best_tex->payload, best_tex->payload_size, best_w, best_h, &rgba, &rgba_bytes)) {
+                    if (fuel_vk_upload_rgba8_texture(vk, rgba, best_w, best_h, &sc->lmenu_tex)) {
+                        PFN_UpdateDS pfn_uds = NULL;
+                        fuel_vk_get_dproc(vk, "vkUpdateDescriptorSets", &pfn_uds);
+                        if (pfn_uds) {
+                            VkDescImgInfoABI img_inf = {sc->lmenu_tex.sampler, sc->lmenu_tex.image_view, 5u};
+                            VkWriteDSABI wds = {35u, NULL, sc->lmenu_desc_set, 0u, 0u, 1u, 1u, &img_inf, NULL, NULL};
+                            pfn_uds(vk->device, 1u, &wds, 0u, NULL);
+                            sc->has_lmenu_tex = true;
+                        }
+                    }
+                    free(rgba);
+                }
+            }
+            fuel_dpc_free_block_objects(&objs);
+        }
     }
 }
 
@@ -437,94 +501,105 @@ size_t fuel_vk_live_build_geometry(
     sc->staging_vcount = 0u;
     sc->staging_icount = 0u;
 
-    const float horizon = -0.10f;
+    /* 1. Deep Obsidian Engine Viewport Backdrop + Calibrated Ground Reference Grid */
+    push_quad_ndc(sc, -1.0f, -1.0f, 1.0f, 1.0f, 0.03f, 0.04f, 0.06f, 1.0f);
 
-    /* 1. Sunset Desert Sky Gradient + Distant Canyon Mesas */
-    for (int i = 0; i < 8; ++i) {
-        float t0 = (float)i / 8.0f;
-        float t1 = (float)(i + 1) / 8.0f;
-        float y0 = -1.0f + (horizon + 1.0f) * t0;
-        float y1 = -1.0f + (horizon + 1.0f) * t1;
-        float r = 0.08f + 0.72f * t0 * t0;
-        float g = 0.14f + 0.36f * t0;
-        float b = 0.34f - 0.12f * t0 * t0;
-        push_quad_ndc(sc, -1.0f, y0, 1.0f, y1, r, g, b, 1.0f);
-    }
-    push_quad_ndc(sc, -0.09f, horizon - 0.16f, 0.09f, horizon, 0.99f, 0.74f, 0.30f, 0.92f);
-    /* Horizon canyon mesa silhouettes */
-    push_quad_ndc(sc, -0.95f, horizon - 0.11f, -0.45f, horizon, 0.24f, 0.14f, 0.15f, 1.0f);
-    push_quad_ndc(sc, -0.82f, horizon - 0.16f, -0.58f, horizon - 0.11f, 0.28f, 0.16f, 0.17f, 1.0f);
-    push_quad_ndc(sc, 0.38f, horizon - 0.09f, 0.92f, horizon, 0.22f, 0.13f, 0.14f, 1.0f);
-    push_quad_ndc(sc, 0.52f, horizon - 0.14f, 0.78f, horizon - 0.09f, 0.26f, 0.15f, 0.16f, 1.0f);
-
-    /* 2. Perspective Receding USA Desert, Shoulder Kerbs & Asphalt Track */
     double pos_z = sim ? sim->z : 0.0;
     double head = sim ? sim->heading_rad : 0.0;
-    const int slices = 18;
-    for (int i = 0; i < slices; ++i) {
-        float t0 = (float)i / (float)slices;
-        float t1 = (float)(i + 1) / (float)slices;
-        float y0 = horizon + (1.0f - horizon) * (t0 * t0);
-        float y1 = horizon + (1.0f - horizon) * (t1 * t1);
+    float aspect = (screen_h > 0u) ? ((float)screen_w / (float)screen_h) : (16.0f / 10.0f);
+    for (int g = -5; g <= 5; ++g) {
+        float gx = (float)g * 0.16f;
+        push_quad_ndc(sc, gx - 0.002f, -0.58f, gx + 0.002f, 0.62f, 0.09f, 0.13f, 0.18f, 0.55f);
+        float gy = -0.45f + (float)(g + 5) * 0.10f;
+        push_quad_ndc(sc, -0.82f, gy - 0.003f, 0.82f, gy + 0.003f, 0.09f, 0.13f, 0.18f, 0.55f);
+    }
 
-        float ground_fog = 1.0f - t0;
-        float gr = 0.56f * (1.0f - 0.3f * ground_fog);
-        float gg = 0.34f * (1.0f - 0.2f * ground_fog);
-        float gb = 0.20f * (1.0f - 0.1f * ground_fog);
-        push_quad_ndc(sc, -1.0f, y0, 1.0f, y1, gr, gg, gb, 1.0f);
+    /* 2. Real DATAS/BIKE.DPC (0x329ecce8) 3D Mesh Projection (Wireframe Triangles) */
+    if (sc->has_bike_mesh && sc->bike_mesh.vertex_count >= 3u) {
+        float yaw = (float)(head * 1.35 + pos_z * 0.03);
+        float cy = cosf(yaw);
+        float sy = sinf(yaw);
+        float susp_y = sim ? (float)(sim->suspension_comp * 0.10) : 0.0f;
+        float lean = input ? (input->steer * 0.18f) : 0.0f;
+        float cl = cosf(lean);
+        float sl = sinf(lean);
 
-        float road_half = 0.05f + 0.52f * (t1 * t1);
-        float road_cx = (float)(sin(head) * 0.28 * (1.0 - (double)t1));
-        float kerb_w = road_half * 0.06f + 0.005f;
-        double stripe_phase = fmod(pos_z * 0.45 + (double)(slices - i) * 0.55, 2.0);
-        if (stripe_phase < 0.0) stripe_phase += 2.0;
-        bool alt = (stripe_phase < 1.0);
-
-        push_quad_ndc(sc, road_cx - road_half - kerb_w, y0, road_cx + road_half + kerb_w, y1,
-            alt ? 0.78f : 0.52f, alt ? 0.42f : 0.34f, 0.20f, 1.0f);
-        push_quad_ndc(sc, road_cx - road_half, y0, road_cx + road_half, y1,
-            0.16f, 0.17f, 0.20f, 1.0f);
-
-        if (alt) {
-            float dw = road_half * 0.07f;
-            if (dw < 0.004f) dw = 0.004f;
-            push_quad_ndc(sc, road_cx - dw, y0, road_cx + dw, y1, 0.95f, 0.78f, 0.24f, 1.0f);
+        size_t tri_stride = sc->bike_mesh.vertex_count > 360u ? 6u : 3u;
+        for (size_t i = 0u; i + 2u < sc->bike_mesh.vertex_count && sc->staging_vcount + 16u < FUEL_VK_LIVE_MAX_VERTS; i += tri_stride) {
+            float sx[3], sy_p[3];
+            for (int k = 0; k < 3; ++k) {
+                const FuelVkMenuVertex *mv = &sc->bike_mesh.vertices[i + (size_t)k];
+                float lx = mv->pos[0] * cl - mv->pos[1] * sl;
+                float ly = mv->pos[0] * sl + mv->pos[1] * cl;
+                float lz = mv->pos[2];
+                float wx = lx * cy - lz * sy;
+                float wz = lx * sy + lz * cy + 2.35f;
+                if (wz < 0.4f) wz = 0.4f;
+                sx[k] = (wx * 1.65f) / (wz * (aspect > 0.1f ? aspect * 0.62f : 1.0f));
+                sy_p[k] = ((-ly * 1.45f) + 0.15f + susp_y) / wz;
+            }
+            for (int e = 0; e < 3; ++e) {
+                int n = (e + 1) % 3;
+                float x0 = sx[e], y0 = sy_p[e], x1 = sx[n], y1 = sy_p[n];
+                float dx = x1 - x0, dy = y1 - y0;
+                float len = sqrtf(dx * dx + dy * dy);
+                if (len < 0.0005f || len > 0.8f) continue;
+                float nx = (-dy / len) * 0.0045f;
+                float ny = (dx / len) * 0.0045f * aspect;
+                if (sc->staging_vcount + 4u <= FUEL_VK_LIVE_MAX_VERTS && sc->staging_icount + 6u <= FUEL_VK_LIVE_MAX_INDICES) {
+                    uint16_t base = (uint16_t)sc->staging_vcount;
+                    const float pts[4][2] = {
+                        {x0 - nx, y0 - ny}, {x1 - nx, y1 - ny},
+                        {x1 + nx, y1 + ny}, {x0 + nx, y0 + ny}
+                    };
+                    for (int c = 0; c < 4; ++c) {
+                        FuelVkMenuVertex *v = &sc->staging_verts[sc->staging_vcount++];
+                        v->pos[0] = pts[c][0];
+                        v->pos[1] = pts[c][1];
+                        v->pos[2] = 0.0f;
+                        v->pos[3] = 1.0f;
+                        v->color[0] = 0.18f;
+                        v->color[1] = 0.44f;
+                        v->color[2] = 0.50f;
+                        v->color[3] = 0.92f;
+                        v->uv[0] = 0.5f;
+                        v->uv[1] = 0.5f;
+                    }
+                    sc->staging_indices[sc->staging_icount++] = (uint16_t)(base + 0u);
+                    sc->staging_indices[sc->staging_icount++] = (uint16_t)(base + 1u);
+                    sc->staging_indices[sc->staging_icount++] = (uint16_t)(base + 2u);
+                    sc->staging_indices[sc->staging_icount++] = (uint16_t)(base + 0u);
+                    sc->staging_indices[sc->staging_icount++] = (uint16_t)(base + 2u);
+                    sc->staging_indices[sc->staging_icount++] = (uint16_t)(base + 3u);
+                }
+            }
         }
     }
 
-    /* 3. Player Vehicle Roll-Cage Silhouette + Exhaust Glow + Taillights */
-    float susp_y = sim ? (float)(sim->suspension_comp * 0.12) : 0.0f;
-    float steer_lean = input ? (input->steer * 0.06f) : 0.0f;
-    float vy0 = 0.35f + susp_y;
-    float vy1 = 0.64f + susp_y;
-    float vx0 = -0.16f + steer_lean;
-    float vx1 = 0.16f + steer_lean;
-
-    push_quad_ndc(sc, vx0 - 0.05f, 0.60f, vx1 + 0.05f, 0.70f, 0.03f, 0.03f, 0.04f, 0.68f);
-    push_quad_ndc(sc, vx0 - 0.035f, vy0 + 0.09f, vx0 + 0.05f, vy1 + 0.03f, 0.07f, 0.07f, 0.09f, 1.0f);
-    push_quad_ndc(sc, vx1 - 0.05f, vy0 + 0.09f, vx1 + 0.035f, vy1 + 0.03f, 0.07f, 0.07f, 0.09f, 1.0f);
-    push_quad_ndc(sc, vx0, vy0 + 0.06f, vx1, vy1, 0.86f, 0.28f, 0.10f, 1.0f);
-    push_quad_ndc(sc, vx0 + 0.02f, vy0 - 0.01f, vx1 - 0.02f, vy0 + 0.07f, 0.20f, 0.24f, 0.30f, 1.0f);
-    push_quad_ndc(sc, vx0 + 0.045f, vy0 + 0.01f, vx1 - 0.045f, vy0 + 0.09f, 0.16f, 0.32f, 0.46f, 1.0f);
-    bool braking = input && (input->brake > 0.1f || input->handbrake);
-    float tl_r = braking ? 1.0f : 0.58f;
-    push_quad_ndc(sc, vx0 + 0.02f, vy0 + 0.11f, vx0 + 0.085f, vy0 + 0.16f, tl_r, 0.08f, 0.08f, 1.0f);
-    push_quad_ndc(sc, vx1 - 0.085f, vy0 + 0.11f, vx1 - 0.02f, vy0 + 0.16f, tl_r, 0.08f, 0.08f, 1.0f);
-    if (input && input->throttle > 0.25f) {
-        push_quad_ndc(sc, vx0 + 0.07f, vy1 - 0.03f, vx0 + 0.10f, vy1 + 0.01f, 0.98f, 0.65f, 0.20f, 0.90f);
-        push_quad_ndc(sc, vx1 - 0.10f, vy1 - 0.03f, vx1 - 0.07f, vy1 + 0.01f, 0.98f, 0.65f, 0.20f, 0.90f);
-    }
-
-    /* Optional real BIKE.DPC 0x329ecce8 decoded mesh preview card */
-    if (sc->has_bike_mesh && sc->bike_mesh.vertex_count >= 3u) {
-        push_quad_ndc(sc, 0.62f, -0.92f, 0.96f, -0.52f, 0.06f, 0.10f, 0.15f, 0.72f);
-        size_t stride = sc->bike_mesh.vertex_count > 60u ? (sc->bike_mesh.vertex_count / 60u) : 1u;
-        for (size_t i = 0u; i < sc->bike_mesh.vertex_count; i += stride) {
-            const FuelVkMenuVertex *mv = &sc->bike_mesh.vertices[i];
-            float mx = 0.79f + mv->pos[0] * 0.14f;
-            float my = -0.72f + mv->pos[1] * 0.14f;
-            push_quad_ndc(sc, mx - 0.008f, my - 0.012f, mx + 0.008f, my + 0.012f,
-                0.35f, 0.75f, 0.98f, 0.95f);
+    /* 3. Real GameTsc/Interface Menu Frame Cards */
+    if (sc->has_menu_page && sc->menu_page.item_count > 0u) {
+        FuelUiViewport mvp = fuel_compute_ui_viewport(screen_w, screen_h);
+        size_t mv = 0u, mi = 0u;
+        size_t rem_v = FUEL_VK_LIVE_MAX_VERTS - sc->staging_vcount;
+        size_t rem_i = FUEL_VK_LIVE_MAX_INDICES - sc->staging_icount;
+        if (rem_v >= 16u && rem_i >= 24u) {
+            fuel_menu_build_gpu_quads(
+                &sc->menu_page, NULL, &mvp, 0u,
+                &sc->staging_verts[sc->staging_vcount], rem_v,
+                &sc->staging_indices[sc->staging_icount], rem_i,
+                &mv, &mi
+            );
+            for (size_t k = 0u; k < mv; ++k) {
+                sc->staging_verts[sc->staging_vcount + k].color[0] *= 0.30f;
+                sc->staging_verts[sc->staging_vcount + k].color[1] *= 0.30f;
+                sc->staging_verts[sc->staging_vcount + k].color[2] *= 0.30f;
+                sc->staging_verts[sc->staging_vcount + k].color[3] *= 0.55f;
+            }
+            for (size_t k = 0u; k < mi; ++k) {
+                sc->staging_indices[sc->staging_icount + k] = (uint16_t)(sc->staging_indices[sc->staging_icount + k] + sc->staging_vcount);
+            }
+            sc->staging_vcount += mv;
+            sc->staging_icount += mi;
         }
     }
 
@@ -572,6 +647,42 @@ size_t fuel_vk_live_build_geometry(
         push_screen_rect(sc, screen_w, screen_h, handbrake_rect,
             hb ? 0.82f : 0.28f, hb ? 0.58f : 0.22f, 0.08f, hb ? 0.75f : 0.48f);
         push_screen_outline(sc, screen_w, screen_h, handbrake_rect, 4, 0.96f, 0.72f, 0.22f, 0.85f);
+    }
+
+    sc->solid_icount = (uint32_t)sc->staging_icount;
+    sc->tex_icount = 0u;
+
+    /* 6. Real Decoded DATAS/LMENU.DPC (0x57b1f99e) Texture Atlas Panel */
+    if (sc->has_lmenu_tex
+        && sc->staging_vcount + 4u <= FUEL_VK_LIVE_MAX_VERTS
+        && sc->staging_icount + 6u <= FUEL_VK_LIVE_MAX_INDICES) {
+        uint16_t base = (uint16_t)sc->staging_vcount;
+        const float qpts[4][4] = {
+            {-0.96f, -0.82f, 0.0f, 0.0f},
+            {-0.62f, -0.82f, 1.0f, 0.0f},
+            {-0.62f, -0.34f, 1.0f, 1.0f},
+            {-0.96f, -0.34f, 0.0f, 1.0f}
+        };
+        for (int c = 0; c < 4; ++c) {
+            FuelVkMenuVertex *v = &sc->staging_verts[sc->staging_vcount++];
+            v->pos[0] = qpts[c][0];
+            v->pos[1] = qpts[c][1];
+            v->pos[2] = 0.0f;
+            v->pos[3] = 1.0f;
+            v->color[0] = 0.5f;
+            v->color[1] = 0.5f;
+            v->color[2] = 0.5f;
+            v->color[3] = 0.96f;
+            v->uv[0] = qpts[c][2];
+            v->uv[1] = qpts[c][3];
+        }
+        sc->staging_indices[sc->staging_icount++] = (uint16_t)(base + 0u);
+        sc->staging_indices[sc->staging_icount++] = (uint16_t)(base + 1u);
+        sc->staging_indices[sc->staging_icount++] = (uint16_t)(base + 2u);
+        sc->staging_indices[sc->staging_icount++] = (uint16_t)(base + 0u);
+        sc->staging_indices[sc->staging_icount++] = (uint16_t)(base + 2u);
+        sc->staging_indices[sc->staging_icount++] = (uint16_t)(base + 3u);
+        sc->tex_icount = 6u;
     }
 
     if (sc->mapped_v && sc->mapped_i && sc->staging_vcount > 0u && sc->staging_icount > 0u) {
@@ -627,10 +738,16 @@ static void record_live_draw(
     pfn_bp(cb, 0u, sc->pipeline);
     pfn_vp(cb, 0u, 1u, &vp);
     pfn_sc(cb, 0u, 1u, &scis);
-    pfn_bds(cb, 0u, sc->pipe_layout, 0u, 1u, &sc->desc_set, 0u, NULL);
     pfn_bvb(cb, 0u, 1u, &sc->vbuf, &zero_off);
     pfn_bib(cb, sc->ibuf, 0u, 0u);
-    pfn_draw(cb, sc->active_index_count, 1u, 0u, 0, 0u);
+    if (sc->solid_icount > 0u) {
+        pfn_bds(cb, 0u, sc->pipe_layout, 0u, 1u, &sc->desc_set, 0u, NULL);
+        pfn_draw(cb, sc->solid_icount, 1u, 0u, 0, 0u);
+    }
+    if (sc->has_lmenu_tex && sc->tex_icount > 0u && sc->lmenu_desc_set) {
+        pfn_bds(cb, 0u, sc->pipe_layout, 0u, 1u, &sc->lmenu_desc_set, 0u, NULL);
+        pfn_draw(cb, sc->tex_icount, 1u, sc->solid_icount, 0, 0u);
+    }
 }
 
 bool fuel_vk_live_render_frame(

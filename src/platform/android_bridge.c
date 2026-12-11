@@ -1,5 +1,8 @@
 #include "fuel_android.h"
+#include "fuel_x86_vm.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 bool fuel_android_init(
@@ -72,7 +75,10 @@ void fuel_android_on_window_created(
         memcpy(rt->gfx.caps.backend_name, "vulkan", 7u);
         rt->has_window = true;
         if (fuel_vk_live_scene_init(&rt->vk_live_scene, &rt->vk_renderer) && rt->assets_mounted) {
-            fuel_vk_live_try_load_bike_mesh(&rt->vk_live_scene, rt->asset_root);
+            fuel_vk_live_try_load_assets(&rt->vk_live_scene, &rt->vk_renderer, rt->asset_root);
+            if (!rt->x86_vm_active) {
+                (void)fuel_android_try_boot_vm(rt);
+            }
         }
     } else {
         if (!fuel_gfx_create_context(width, height, preferred_backend, &rt->gfx)) {
@@ -238,6 +244,23 @@ size_t fuel_android_tick_frame(
     merged.paused = hw_input.paused;
 
     fuel_telemetry_sample(&rt->telemetry, frame_dt, &rt->config);
+    if (rt->x86_vm_active && rt->x86_vm) {
+        if (!rt->x86_vm->halted) {
+            (void)fuel_vm_run_steps(rt->x86_vm, 120000u);
+        }
+        size_t cur_len = strlen(rt->telemetry.hud_text);
+        if (cur_len + 28u < sizeof(rt->telemetry.hud_text)) {
+            (void)snprintf(
+                rt->telemetry.hud_text + cur_len,
+                sizeof(rt->telemetry.hud_text) - cur_len,
+                "%sEXE %.1fM d%u p%u",
+                cur_len > 0u ? " | " : "",
+                (double)rt->x86_vm->steps_executed / 1000000.0,
+                rt->x86_vm->d3d9_draw_calls,
+                rt->x86_vm->d3d9_present_calls
+            );
+        }
+    }
     (void)fuel_sim_step_vehicle(&rt->sim_clock, frame_dt, &merged, &rt->vehicle_sim);
     size_t drawn = 0u;
     if (rt->gfx.framebuffer_rgba8) {
@@ -259,7 +282,7 @@ size_t fuel_android_tick_frame(
                 &rt->vehicle_sim, &merged, show_overlay, &sr, &tr, &br, &hr);
             ok = fuel_vk_live_render_frame(&rt->vk_live_scene, &rt->vk_renderer);
         } else {
-            ok = fuel_vk_renderer_draw_frame(&rt->vk_renderer, 0.08f, 0.12f, 0.24f, 1.0f);
+            ok = fuel_vk_renderer_draw_frame(&rt->vk_renderer, 0.03f, 0.04f, 0.06f, 1.0f);
             drawn++;
         }
         if (!ok && rt->vk_renderer.stats.last_result == -1000001004) { /* VK_ERROR_OUT_OF_DATE_KHR */
@@ -269,9 +292,45 @@ size_t fuel_android_tick_frame(
     return drawn;
 }
 
+bool fuel_android_try_boot_vm(FuelAndroidRuntime *rt) {
+    if (!rt || !rt->assets_mounted || !rt->asset_root[0]) {
+        return false;
+    }
+    char exe_path[1024];
+    if (!fuel_resolve_asset_path(rt->asset_root, "FUEL.exe", exe_path, sizeof(exe_path))
+        && !fuel_resolve_asset_path(rt->asset_root, "FUEL.EXE", exe_path, sizeof(exe_path))) {
+        return false;
+    }
+    if (rt->x86_vm) {
+        fuel_vm_destroy(rt->x86_vm);
+    } else {
+        rt->x86_vm = (FuelX86Vm *)calloc(1u, sizeof(FuelX86Vm));
+        if (!rt->x86_vm) {
+            return false;
+        }
+    }
+    rt->x86_vm_active = false;
+    if (!fuel_vm_create(rt->x86_vm, rt) || !fuel_vm_load_pe32(rt->x86_vm, exe_path)) {
+        fuel_vm_destroy(rt->x86_vm);
+        free(rt->x86_vm);
+        rt->x86_vm = NULL;
+        return false;
+    }
+    (void)snprintf(rt->exe_path, sizeof(rt->exe_path), "%.*s", (int)(sizeof(rt->exe_path) - 1u), exe_path);
+    (void)fuel_vm_run_steps(rt->x86_vm, 250000u);
+    rt->x86_vm_active = true;
+    return true;
+}
+
 void fuel_android_shutdown(FuelAndroidRuntime *rt) {
     if (!rt) {
         return;
+    }
+    if (rt->x86_vm) {
+        fuel_vm_destroy(rt->x86_vm);
+        free(rt->x86_vm);
+        rt->x86_vm = NULL;
+        rt->x86_vm_active = false;
     }
     fuel_dinput8_release(&rt->dinput);
     fuel_android_on_window_destroyed(rt);

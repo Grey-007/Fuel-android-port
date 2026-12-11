@@ -512,8 +512,9 @@ bool fuel_android_remount_assets(
             fuel_vehicle_free_catalog(&cat);
         }
         if (rt->vk_live_scene.initialized) {
-            fuel_vk_live_try_load_bike_mesh(&rt->vk_live_scene, rt->asset_root);
+            fuel_vk_live_try_load_assets(&rt->vk_live_scene, &rt->vk_renderer, rt->asset_root);
         }
+        (void)fuel_android_try_boot_vm(rt);
     }
     return rt->assets_mounted;
 }
