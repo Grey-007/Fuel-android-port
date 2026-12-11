@@ -131,21 +131,27 @@ static int32_t handle_input(struct android_app *app, AInputEvent *event) {
         return 1;
     }
 
-    int32_t action = AMotionEvent_getAction(event) & AMOTION_EVENT_ACTION_MASK;
+    int32_t raw_action = AMotionEvent_getAction(event);
+    int32_t action = raw_action & AMOTION_EVENT_ACTION_MASK;
     if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL) {
         host->touch_count = 0u;
         return 1;
     }
+    int32_t up_idx = (action == AMOTION_EVENT_ACTION_POINTER_UP)
+        ? ((raw_action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT)
+        : -1;
     size_t count = AMotionEvent_getPointerCount(event);
-    if (count > 8u) {
-        count = 8u;
+    size_t out_i = 0u;
+    for (size_t i = 0u; i < count && out_i < 8u; ++i) {
+        if ((int32_t)i == up_idx) {
+            continue;
+        }
+        host->touches[out_i].x = AMotionEvent_getX(event, i);
+        host->touches[out_i].y = AMotionEvent_getY(event, i);
+        host->touches[out_i].active = true;
+        out_i++;
     }
-    host->touch_count = count;
-    for (size_t i = 0u; i < count; ++i) {
-        host->touches[i].x = AMotionEvent_getX(event, i);
-        host->touches[i].y = AMotionEvent_getY(event, i);
-        host->touches[i].active = true;
-    }
+    host->touch_count = out_i;
     return 1;
 }
 

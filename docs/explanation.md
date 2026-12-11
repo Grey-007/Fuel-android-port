@@ -1083,3 +1083,26 @@
 
 ### 4. Next Step (According to `docs/plan.md`)
 - Install & test `v1.0.0-beta` APK on Xiaomi Pad 6 and secondary Android hardware (**Phase 8 — Step 8B**).
+
+
+---
+
+## Entry #035 — `2026-12-11T00:18:00Z` | Blue-Screen Root-Cause Fix: Live Vulkan Hardware Scene, Vehicle & Auto-Hiding Touch Quads
+
+### 1. Requested
+- User tested `v1.0.0-beta` APK and pressed **Launch FUEL** -> observed a solid blue screen. Diagnose and fix immediately so Vulkan renders visible live game scene, vehicle, and controls cleanly.
+
+### 2. Root Cause & Fixes Executed
+- **Root Cause:** `fuel_vk_renderer_draw_frame` in `src/gfx/vulkan_swapchain.c` only executed `vkCmdBeginRenderPass` (`clearColor = (0.08, 0.12, 0.24)`) followed immediately by `vkCmdEndRenderPass` with zero `vkCmdDrawIndexed` geometry bound.
+- **Implemented Real Vulkan Rendering Pipeline (`include/fuel_vk_live.h`, `src/gfx/vk_live_draw.c`, `include/fuel_vk_swapchain.h`, `src/gfx/vulkan_swapchain.c`):**
+  - Added `fuel_vk_renderer_draw_with_callback` command-buffer draw hook inside the single-subpass TBDR `VkRenderPass`.
+  - Built `FuelVkLiveScene` (`vkCreateGraphicsPipelines` using SPIR-V `vh_2d`/`ph_2d`, dynamic `VK_DYNAMIC_STATE_VIEWPORT`/`SCISSOR`, `4×4` white `RGBA8` sampler + descriptor set, and persistently mapped `HOST_VISIBLE | HOST_COHERENT` vertex/index `VkBuffer`s).
+  - Draws animated sunset desert sky, perspective receding asphalt road & yellow lane dashes driven by `sim->z` / `sim->heading_rad`, player vehicle + shadow + wheels (`suspension_comp`) + brake taillights, decoded `BIKE.DPC` `0x329ecce8` mesh preview when mounted, speed meter bar, and translucent auto-hiding touch control quads (visible when `fuel_android_should_show_touch_overlay` is true; hidden when BT/USB controller is attached).
+- **Wired Android Host & Multi-Touch (`include/fuel_android.h`, `src/platform/android_bridge.c`, `src/platform/asset_locator.c`, `android/app/src/main/cpp/android_main.c`):**
+  - Initialized `rt->vk_live_scene` on window creation and drove `fuel_vk_live_build_geometry` + `fuel_vk_live_render_frame` in `fuel_android_tick_frame`.
+  - Fixed `AMOTION_EVENT_ACTION_POINTER_UP` handling in `android_main.c` so lifting one finger (e.g. throttle) keeps the other held finger (e.g. steering) active.
+  - Bumped `versionCode = 4` (`versionName = "1.0.0-beta"`), added live `FuelVkLiveScene` tests to `tests/test_vk_mesh_menu.c`, updated `CMakeLists.txt`, and updated tag `v1.0.0-beta` on GitHub Releases.
+
+### 3. Verification Results
+- Rebuilt and ran all 11 native ARM64 (`Adreno (TM) 650`) C11 tests (`-std=c11 -Wall -Wextra -Werror -pedantic -O3 -DNDEBUG`) — **11 / 11 passed**, including `vkCreateGraphicsPipelines` + `vkUpdateDescriptorSets` + mapped `VkBuffer`s + scene/overlay quad counts (`q_touch > q_ctrl > 20`).
+- Updated `v1.0.0-beta` GitHub Release APKs via GitHub Actions CI.

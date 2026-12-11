@@ -31,6 +31,7 @@ add_library(fuel_core STATIC
     src/gfx/scene_3d.c
     src/gfx/spirv_shaders.c
     src/gfx/tex_cache.c
+    src/gfx/vk_live_draw.c
     src/gfx/vk_mesh_menu.c
     src/gfx/vulkan_probe.c
     src/gfx/vulkan_swapchain.c

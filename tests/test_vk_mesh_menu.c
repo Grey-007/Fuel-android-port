@@ -1,3 +1,4 @@
+#include "fuel_vk_live.h"
 #include "fuel_vk_mesh.h"
 
 #include <math.h>
@@ -173,6 +174,23 @@ static void test_mesh_rig_and_menu_quads(const char *asset_root) {
         printf("Live Vulkan GPU Geometry Upload Verified ('%s'): verts=%zu indices=%zu\n",
             vk.stats.device_name, gpu_geo.vertex_count, gpu_geo.index_count);
         fuel_vk_destroy_geometry(&vk, &gpu_geo);
+
+        /* Verify live hardware scene pipeline + descriptor sets + mapped buffers + touch overlay toggle */
+        FuelVkLiveScene live_sc;
+        CHECK(fuel_vk_live_scene_init(&live_sc, &vk) && live_sc.initialized,
+            "live Vulkan scene pipeline, white texture, descriptor set & mapped buffers initialized");
+        FuelVehicleSimState sim;
+        FuelInputState in_st;
+        fuel_vehicle_sim_init(&sim, NULL);
+        memset(&in_st, 0, sizeof(in_st));
+        in_st.throttle = 0.8f;
+        FuelTouchRectNdc sr = {48, 440, 360, 220}, tr = {1040, 440, 192, 220};
+        FuelTouchRectNdc br = {820, 480, 180, 180}, hr = {1040, 220, 192, 160};
+        size_t q_touch = fuel_vk_live_build_geometry(&live_sc, 2880u, 1800u, &sim, &in_st, true, &sr, &tr, &br, &hr);
+        size_t q_ctrl = fuel_vk_live_build_geometry(&live_sc, 2880u, 1800u, &sim, &in_st, false, &sr, &tr, &br, &hr);
+        CHECK(q_touch > q_ctrl && q_ctrl > 20u,
+            "live Vulkan scene generates sky/road/vehicle quads + auto-hiding touch buttons");
+        fuel_vk_live_scene_destroy(&live_sc, &vk);
     } else {
         CHECK(!uploaded, "CI/non-Vulkan geometry upload returns false cleanly");
         printf("[INFO] No live Vulkan ICD (CI/QEMU); validated Step 6C mesh/rig/menu CPU+quads cleanly.\n");

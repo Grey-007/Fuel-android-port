@@ -511,6 +511,9 @@ bool fuel_android_remount_assets(
             fuel_vehicle_sim_init(&rt->vehicle_sim, slot ? slot : &cat.items[0]);
             fuel_vehicle_free_catalog(&cat);
         }
+        if (rt->vk_live_scene.initialized) {
+            fuel_vk_live_try_load_bike_mesh(&rt->vk_live_scene, rt->asset_root);
+        }
     }
     return rt->assets_mounted;
 }

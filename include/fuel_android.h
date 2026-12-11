@@ -2,6 +2,7 @@
 #define FUEL_ANDROID_H
 
 #include "fuel_ext.h"
+#include "fuel_vk_live.h"
 #include "fuel_vk_swapchain.h"
 
 #include <stdbool.h>
@@ -91,6 +92,7 @@ typedef struct FuelAndroidRuntime {
     FuelAndroidTouchZones touch_zones;
     FuelGfxContext gfx;
     FuelVkRenderer vk_renderer;
+    FuelVkLiveScene vk_live_scene;
     void *native_window;
     FuelSimClock sim_clock;
     FuelVehicleSimState vehicle_sim;

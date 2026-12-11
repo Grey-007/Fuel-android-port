@@ -71,12 +71,29 @@ bool fuel_vk_renderer_resize(
     uint32_t height
 );
 
+typedef void (*FuelVkRecordCmdFn)(
+    void *cmd_buffer,
+    uint32_t extent_w,
+    uint32_t extent_h,
+    void *user_data
+);
+
 bool fuel_vk_renderer_draw_frame(
     FuelVkRenderer *vk,
     float clear_r,
     float clear_g,
     float clear_b,
     float clear_a
+);
+
+bool fuel_vk_renderer_draw_with_callback(
+    FuelVkRenderer *vk,
+    float clear_r,
+    float clear_g,
+    float clear_b,
+    float clear_a,
+    FuelVkRecordCmdFn record_cb,
+    void *user_data
 );
 
 void fuel_vk_renderer_destroy(FuelVkRenderer *vk);

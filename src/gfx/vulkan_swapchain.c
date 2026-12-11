@@ -832,12 +832,14 @@ bool fuel_vk_renderer_resize(
 #endif
 }
 
-bool fuel_vk_renderer_draw_frame(
+bool fuel_vk_renderer_draw_with_callback(
     FuelVkRenderer *vk,
     float clear_r,
     float clear_g,
     float clear_b,
-    float clear_a
+    float clear_a,
+    FuelVkRecordCmdFn record_cb,
+    void *user_data
 ) {
     if (!vk || !vk->stats.has_swapchain || !vk->device || !vk->graphics_queue) {
         return false;
@@ -901,6 +903,9 @@ bool fuel_vk_renderer_draw_frame(
     rpbi.pClearValues = &clr;
 
     pfn_brp(cb, &rpbi, 0u); /* VK_SUBPASS_CONTENTS_INLINE */
+    if (record_cb) {
+        record_cb(cb, vk->stats.extent_w, vk->stats.extent_h, user_data);
+    }
     pfn_erp(cb);
     if (pfn_ecb(cb) != 0) {
         return false;
@@ -939,8 +944,20 @@ bool fuel_vk_renderer_draw_frame(
     (void)clear_g;
     (void)clear_b;
     (void)clear_a;
+    (void)record_cb;
+    (void)user_data;
     return false;
 #endif
+}
+
+bool fuel_vk_renderer_draw_frame(
+    FuelVkRenderer *vk,
+    float clear_r,
+    float clear_g,
+    float clear_b,
+    float clear_a
+) {
+    return fuel_vk_renderer_draw_with_callback(vk, clear_r, clear_g, clear_b, clear_a, NULL, NULL);
 }
 
 void fuel_vk_renderer_destroy(FuelVkRenderer *vk) {

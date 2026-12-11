@@ -52,6 +52,7 @@ void fuel_android_on_window_created(
     if (!rt || width == 0u || height == 0u) {
         return;
     }
+    fuel_vk_live_scene_destroy(&rt->vk_live_scene, &rt->vk_renderer);
     fuel_gfx_destroy_context(&rt->gfx);
     fuel_vk_renderer_destroy(&rt->vk_renderer);
 
@@ -70,6 +71,9 @@ void fuel_android_on_window_created(
         rt->gfx.caps.backend = FUEL_GFX_BACKEND_VULKAN;
         memcpy(rt->gfx.caps.backend_name, "vulkan", 7u);
         rt->has_window = true;
+        if (fuel_vk_live_scene_init(&rt->vk_live_scene, &rt->vk_renderer) && rt->assets_mounted) {
+            fuel_vk_live_try_load_bike_mesh(&rt->vk_live_scene, rt->asset_root);
+        }
     } else {
         if (!fuel_gfx_create_context(width, height, preferred_backend, &rt->gfx)) {
             (void)fuel_gfx_create_context(width, height, FUEL_GFX_BACKEND_HEADLESS, &rt->gfx);
@@ -128,6 +132,7 @@ void fuel_android_on_window_destroyed(FuelAndroidRuntime *rt) {
     if (!rt) {
         return;
     }
+    fuel_vk_live_scene_destroy(&rt->vk_live_scene, &rt->vk_renderer);
     fuel_vk_renderer_destroy(&rt->vk_renderer);
     fuel_gfx_destroy_context(&rt->gfx);
     rt->has_window = false;
@@ -243,18 +248,23 @@ size_t fuel_android_tick_frame(
         fuel_telemetry_draw_overlay(&rt->gfx, &rt->telemetry, &rt->config);
     }
     if (rt->vk_renderer.stats.has_swapchain) {
-        float speed_norm = (float)(rt->vehicle_sim.speed_mps / 40.0);
-        if (speed_norm > 1.0f) speed_norm = 1.0f;
-        if (!fuel_vk_renderer_draw_frame(
-                &rt->vk_renderer,
-                0.08f + 0.20f * speed_norm,
-                0.12f,
-                0.18f + 0.12f * (1.0f - speed_norm),
-                1.0f)
-            && rt->vk_renderer.stats.last_result == -1000001004) { /* VK_ERROR_OUT_OF_DATE_KHR */
+        bool ok = false;
+        if (rt->vk_live_scene.initialized) {
+            FuelTouchRectNdc sr = {rt->touch_zones.steer_pad.x, rt->touch_zones.steer_pad.y, rt->touch_zones.steer_pad.w, rt->touch_zones.steer_pad.h};
+            FuelTouchRectNdc tr = {rt->touch_zones.throttle_btn.x, rt->touch_zones.throttle_btn.y, rt->touch_zones.throttle_btn.w, rt->touch_zones.throttle_btn.h};
+            FuelTouchRectNdc br = {rt->touch_zones.brake_btn.x, rt->touch_zones.brake_btn.y, rt->touch_zones.brake_btn.w, rt->touch_zones.brake_btn.h};
+            FuelTouchRectNdc hr = {rt->touch_zones.handbrake_btn.x, rt->touch_zones.handbrake_btn.y, rt->touch_zones.handbrake_btn.w, rt->touch_zones.handbrake_btn.h};
+            drawn += fuel_vk_live_build_geometry(
+                &rt->vk_live_scene, rt->surface_w, rt->surface_h,
+                &rt->vehicle_sim, &merged, show_overlay, &sr, &tr, &br, &hr);
+            ok = fuel_vk_live_render_frame(&rt->vk_live_scene, &rt->vk_renderer);
+        } else {
+            ok = fuel_vk_renderer_draw_frame(&rt->vk_renderer, 0.08f, 0.12f, 0.24f, 1.0f);
+            drawn++;
+        }
+        if (!ok && rt->vk_renderer.stats.last_result == -1000001004) { /* VK_ERROR_OUT_OF_DATE_KHR */
             (void)fuel_vk_renderer_resize(&rt->vk_renderer, rt->native_window, rt->surface_w, rt->surface_h);
         }
-        drawn++;
     }
     return drawn;
 }
