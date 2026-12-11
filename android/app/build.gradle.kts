@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.grey007.fuel"
         minSdk = 24
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.0.3-beta"
+        versionCode = 8
+        versionName = "1.0.4-beta"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

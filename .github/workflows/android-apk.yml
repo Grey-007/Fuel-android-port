@@ -78,7 +78,16 @@ jobs:
 
       - name: Build Debug & Signed Release APKs (arm64-v8a)
         run: |
-          if ! gradle -p android assembleDebug assembleRelease --no-daemon --console=plain --stacktrace > gradle_build.log 2>&1; then
+          OK=0
+          for attempt in 1 2; do
+            if gradle -p android assembleDebug assembleRelease --no-daemon --console=plain --stacktrace > gradle_build.log 2>&1; then
+              OK=1
+              break
+            fi
+            echo "Gradle attempt $attempt failed, retrying after 5s..."
+            sleep 5
+          done
+          if [ "$OK" != "1" ]; then
             ERR_LINE="$(grep -A 6 -E "What went wrong:|CMake Error|Execution failed" gradle_build.log | head -n 12 | tr '\n' ' ')"
             echo "::error::Gradle APK build failed: ${ERR_LINE:-see gradle_build.log}"
             tail -n 120 gradle_build.log

@@ -1178,3 +1178,18 @@
 
 ### 4. Next Step (According to `docs/plan.md`)
 - Tag & release `v1.0.3-beta`, confirm all GitHub Actions jobs (`build.yml` + `android-apk.yml` + APK size in MB) turn green, then install `FuelPortable-arm64-*.apk` on Xiaomi Pad 6 (`Step 8B`).
+
+
+---
+
+## Entry #039 — `2026-12-11T11:55:00Z` | Transient Gradle Maven Retry Hardening & Release `v1.0.4-beta`
+
+### 1. Requested
+- Ensure `.github/workflows/android-apk.yml` publishes the new branded Material APK (`~5 MB` per APK, `10.28 MB` combined artifact verified on `48776795100`) cleanly on tag push without failing on transient `dl.google.com` POM fetch races (`v1.0.4-beta`).
+
+### 2. Commands & Actions Executed
+- Added 1-retry resilience loop to `Build Debug & Signed Release APKs (arm64-v8a)` in `.github/workflows/android-apk.yml`.
+- Bumped `android/app/build.gradle.kts` (`versionCode = 8`, `versionName = "1.0.4-beta"`) and updated `README.md`, `docs/plan.md`, and `docs/explanation.md`.
+
+### 3. Next Step (According to `docs/plan.md`)
+- Push `master` + `v1.0.4-beta`, verify all GitHub Actions workflows and `v1.0.4-beta` release assets succeed cleanly, and install `FuelPortable-arm64-*.apk` on Xiaomi Pad 6 (**Phase 8 — Step 8B**).
