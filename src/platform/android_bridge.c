@@ -316,7 +316,12 @@ bool fuel_android_try_boot_vm(FuelAndroidRuntime *rt) {
         rt->x86_vm = NULL;
         return false;
     }
-    (void)snprintf(rt->exe_path, sizeof(rt->exe_path), "%.*s", (int)(sizeof(rt->exe_path) - 1u), exe_path);
+    size_t elen = strlen(exe_path);
+    if (elen >= sizeof(rt->exe_path)) {
+        elen = sizeof(rt->exe_path) - 1u;
+    }
+    memcpy(rt->exe_path, exe_path, elen);
+    rt->exe_path[elen] = '\0';
     (void)fuel_vm_run_steps(rt->x86_vm, 250000u);
     rt->x86_vm_active = true;
     return true;

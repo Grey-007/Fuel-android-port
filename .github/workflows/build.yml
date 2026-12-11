@@ -82,6 +82,7 @@ jobs:
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_recomp_lift .
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_audio_profile .
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_async_stream .
+          qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/test_fuel_x86_vm .
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_menu_harness . --backend headless --smoke
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_gameplay_harness . --backend headless --frames 30 --smoke
           qemu-aarch64 -L /usr/aarch64-linux-gnu ./build-arm64/fuel_ext_harness . --smoke

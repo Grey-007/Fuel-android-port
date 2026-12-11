@@ -1153,3 +1153,28 @@
 
 ### 4. Next Step (According to `docs/plan.md`)
 - Tag & release `v1.0.2-beta` via GitHub Actions CI, then install & benchmark `FuelPortable-arm64-*.apk` on Xiaomi Pad 6 (**Phase 8 — Step 8B**), and progressively bridge `IDirect3DDevice9` vertex/index/draw calls from `FuelX86Vm` directly into Vulkan geometry buffers.
+
+
+---
+
+## Entry #038 — `2026-12-11T11:50:00Z` | Full Android App Branding, Adaptive Icons, Material Dependencies & GCC CI Fix (`v1.0.3-beta`)
+
+### 1. Requested
+- Add custom app logo/icons and upgrade Android packaging/resources (`Material` + `AndroidX` + high-res launcher graphics) so the APK behaves and sizes like a complete Android app in megabytes rather than ~120 KB, while remaining clean-room (`v1.0.3-beta`).
+
+### 2. Commands & Actions Executed
+- **Fixed `cross-compile-arm64` (`aarch64-linux-gnu-gcc`) CI Warnings (`src/shim/x86_vm.c`, `src/platform/android_bridge.c`, `.github/workflows/build.yml`):**
+  - Run `48775761153` (`bc54057`) showed `build-linux-x86_64` and `android-ndk-arm64` succeeded while `cross-compile-arm64` failed under GCC strict `-Werror`. Added explicit precision caps (`%.90s`, `%.32s!%.60s`, `%.40s`, `%.110s`, `%.95s`) on all `snprintf` string targets in `src/shim/x86_vm.c`, switched `rt->exe_path` copy in `src/platform/android_bridge.c` to length-clamped `memcpy`, and added `test_fuel_x86_vm .` to the QEMU ARM64 CI step in `.github/workflows/build.yml`.
+- **Generated Clean-Room App Icons, Emblem Badge, Hero Banner & Splash Art (`_tools/gen_android_assets.py`):**
+  - Created pure-stdlib Python asset generator producing anti-aliased `ic_launcher.png` & `ic_launcher_round.png` across `mipmap-mdpi`..`xxxhdpi`, `432×432` `ic_launcher_foreground.png`, `mipmap-anydpi-v26` adaptive icon XMLs + `drawable/ic_launcher_background.xml`, `512×512` `drawable-nodpi/fuel_emblem_badge.png`, `1200×360` `drawable-nodpi/fuel_hero_banner.png`, and `1920×1200` `drawable-nodpi/fuel_splash_bg.png`.
+- **Added AndroidX / Material Packaging & Manifest/UI Integration (`android/`):**
+  - Enabled `android.useAndroidX=true` in `android/gradle.properties`, added `androidx.core`, `androidx.appcompat`, `com.google.android.material`, `androidx.constraintlayout`, and `androidx.cardview` in `android/app/build.gradle.kts`, and added `res/values/{colors,strings,themes}.xml` (`Theme.FuelLauncher` / `Theme.FuelGame`).
+  - Wired `@mipmap/ic_launcher`, `@mipmap/ic_launcher_round`, `@drawable/fuel_hero_banner`, and `@style/Theme.FuelLauncher` / `Theme.FuelGame` into `AndroidManifest.xml`, and displayed `fuel_splash_bg`, `fuel_hero_banner`, and `fuel_emblem_badge` cleanly inside `FuelLauncherActivity.java` via `getResources().getIdentifier(...)` (keeping standalone `javac` CI builds green).
+  - Bumped `android/app/build.gradle.kts` (`versionCode = 7`, `versionName = "1.0.3-beta"`).
+
+### 3. Verification Results
+- Ran `_tools/gen_android_assets.py` cleanly (`12.03s`), verified `python3 -m py_compile _tools/*.py`.
+- Rebuilt all 29 `fuel_core` sources (`-std=c11 -O3 -DNDEBUG -Wall -Wextra -Werror -pedantic`) and ran all 12 native C11 unit tests (`test_core`, `test_menu`, `test_gameplay`, `test_ext`, `test_android_bridge`, `test_vulkan_swapchain`, `test_spirv_tex`, `test_vk_mesh_menu`, `test_recomp_lift`, `test_audio_profile`, `test_async_stream`, `test_x86_vm`) cleanly — **12 / 12 PASSED**.
+
+### 4. Next Step (According to `docs/plan.md`)
+- Tag & release `v1.0.3-beta`, confirm all GitHub Actions jobs (`build.yml` + `android-apk.yml` + APK size in MB) turn green, then install `FuelPortable-arm64-*.apk` on Xiaomi Pad 6 (`Step 8B`).

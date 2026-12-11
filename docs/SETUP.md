@@ -154,7 +154,7 @@ ctest --test-dir build --output-on-failure
 - **Installing & Testing the APK (`FuelPortable-arm64-*.apk`):**
   1. Download the latest `-beta` APKs directly from [GitHub Releases](https://github.com/Grey-007/Fuel-android-port/releases) (or GitHub Actions `FuelPortable-arm64-apks` artifact).
   2. Install **`FuelPortable-arm64-debug.apk`** (or **`FuelPortable-arm64-release-signed.apk`**) onto your Xiaomi Pad 6 or Android `arm64-v8a` device via file manager or `adb install -r FuelPortable-arm64-debug.apk`.
-  3. Open **FUEL Portable** (`FuelLauncherActivity` dark gaming dashboard — responsive 2-column layout on landscape tablets, single-column on phones):
+  3. Open **FUEL Portable** (`FuelLauncherActivity` dark Material gaming dashboard with custom adaptive launcher icon, hero emblem crest & splash backdrop — responsive 2-column layout on landscape tablets, single-column on phones):
      - Left pane shows detected device screen/refresh rate, live system RAM profile, Bluetooth/USB gamepad status pill, PC `FUEL` folder selector, and **Low-End / Defaults / LAUNCH FUEL** controls.
      - Right pane groups **Graphics & Display**, **Telemetry HUD Overlay** (`FPS`, `RAM`, `CPU`), **Controls & Simulation** (Touch Overlay `Auto-Hide / Show / Hide`, Fixed Physics `60 / 120 Hz`, Deadzone slider), and **Audio** cards.
   4. In-game (`FuelNativeActivity`), tap the top-right **Settings** pill anytime to return smoothly to the launcher UI.

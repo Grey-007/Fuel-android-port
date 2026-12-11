@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FuelLauncher" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/fuel_amber</item>
+        <item name="colorPrimaryVariant">@color/fuel_amber_bright</item>
+        <item name="colorSecondary">@color/fuel_cyan</item>
+        <item name="android:windowBackground">@drawable/fuel_splash_bg</item>
+        <item name="android:statusBarColor">@color/fuel_obsidian</item>
+        <item name="android:navigationBarColor">@color/fuel_obsidian</item>
+    </style>
+
+    <style name="Theme.FuelGame" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/fuel_amber</item>
+        <item name="colorSecondary">@color/fuel_cyan</item>
+        <item name="android:windowBackground">@color/fuel_obsidian</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:statusBarColor">@color/fuel_obsidian</item>
+        <item name="android:navigationBarColor">@color/fuel_obsidian</item>
+    </style>
+</resources>

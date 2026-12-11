@@ -951,7 +951,7 @@ bool fuel_win32_hle_dispatch(FuelX86Vm *vm, size_t import_idx) {
         char wp[512];
         if (fn[10] == 'W') rd_guest_wstr_ascii(vm, arg0, wp, sizeof(wp));
         else rd_guest_ascii(vm, arg0, wp, sizeof(wp));
-        snprintf(vm->last_file_probe, sizeof(vm->last_file_probe), "CF:%s", wp);
+        (void)snprintf(vm->last_file_probe, sizeof(vm->last_file_probe), "CF:%.90s", wp);
 #ifdef FUEL_TRACE_WIN32
         fprintf(stderr, "[TRACE %llu] %s(\"%s\", acc=0x%08x) from 0x%08x\n",
             (unsigned long long)vm->steps_executed, fn, wp, arg1, ret_va);
@@ -1130,7 +1130,7 @@ bool fuel_win32_hle_dispatch(FuelX86Vm *vm, size_t import_idx) {
         char wp[512];
         if (fn[17] == 'W') rd_guest_wstr_ascii(vm, arg0, wp, sizeof(wp));
         else rd_guest_ascii(vm, arg0, wp, sizeof(wp));
-        snprintf(vm->last_file_probe, sizeof(vm->last_file_probe), "GFA:%s", wp);
+        (void)snprintf(vm->last_file_probe, sizeof(vm->last_file_probe), "GFA:%.90s", wp);
 #ifdef FUEL_TRACE_WIN32
         fprintf(stderr, "[TRACE %llu] %s(\"%s\") from 0x%08x\n",
             (unsigned long long)vm->steps_executed, fn, wp, ret_va);
@@ -1688,8 +1688,8 @@ bool fuel_win32_hle_dispatch(FuelX86Vm *vm, size_t import_idx) {
             vm->reg[0] = 1u;
             vm->reg[4] += 4u;
         } else {
-            snprintf(vm->unimplemented_api, sizeof(vm->unimplemented_api), "%s!%s", imp->dll_name, imp->func_name);
-            snprintf(vm->halt_reason, sizeof(vm->halt_reason), "Unimplemented Win32 API: %s", vm->unimplemented_api);
+            (void)snprintf(vm->unimplemented_api, sizeof(vm->unimplemented_api), "%.32s!%.60s", imp->dll_name, imp->func_name);
+            (void)snprintf(vm->halt_reason, sizeof(vm->halt_reason), "Unimplemented Win32 API: %.95s", vm->unimplemented_api);
             vm->halted = true;
             return false;
         }
@@ -1848,17 +1848,17 @@ bool fuel_win32_hle_dispatch(FuelX86Vm *vm, size_t import_idx) {
             rd_guest_ascii(vm, arg1, text, sizeof(text));
             rd_guest_ascii(vm, arg2, cap, sizeof(cap));
         }
-        snprintf(vm->last_msgbox, sizeof(vm->last_msgbox), "[%s] %s", cap, text);
+        (void)snprintf(vm->last_msgbox, sizeof(vm->last_msgbox), "[%.40s] %.110s", cap, text);
         vm->reg[0] = 1u; /* IDOK */
         vm->reg[4] += 16u;
     } else if (strcmp(fn, "ExitProcess") == 0 || strcmp(fn, "TerminateProcess") == 0) {
         vm->halted = true;
         vm->exit_clean = (strcmp(fn, "ExitProcess") == 0);
-        snprintf(vm->halt_reason, sizeof(vm->halt_reason), "%s(code=0x%x) from 0x%08x", fn, arg1, ret_va);
+        (void)snprintf(vm->halt_reason, sizeof(vm->halt_reason), "%.63s(code=0x%x) from 0x%08x", fn, arg1, ret_va);
         return true;
     } else {
-        snprintf(vm->unimplemented_api, sizeof(vm->unimplemented_api), "%s!%s", imp->dll_name, imp->func_name);
-        snprintf(vm->halt_reason, sizeof(vm->halt_reason), "Unimplemented Win32 API: %s", vm->unimplemented_api);
+        (void)snprintf(vm->unimplemented_api, sizeof(vm->unimplemented_api), "%.32s!%.60s", imp->dll_name, imp->func_name);
+        (void)snprintf(vm->halt_reason, sizeof(vm->halt_reason), "Unimplemented Win32 API: %.95s", vm->unimplemented_api);
         vm->halted = true;
         return false;
     }

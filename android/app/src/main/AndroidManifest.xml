@@ -6,13 +6,17 @@
 
     <application
         android:allowBackup="false"
+        android:banner="@drawable/fuel_hero_banner"
         android:hasCode="true"
-        android:label="FUEL Portable">
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/Theme.FuelLauncher">
         <activity
             android:name="io.github.grey007.fuel.FuelLauncherActivity"
             android:exported="true"
             android:screenOrientation="sensorLandscape"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            android:theme="@style/Theme.FuelLauncher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -24,7 +28,7 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
-            android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+            android:theme="@style/Theme.FuelGame">
             <meta-data
                 android:name="android.app.lib_name"
                 android:value="fuel_android" />

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fuel_obsidian">#0B0F17</color>
+    <color name="fuel_card">#131A24</color>
+    <color name="fuel_amber">#E86A17</color>
+    <color name="fuel_amber_bright">#F59E0B</color>
+    <color name="fuel_cyan">#38BDF8</color>
+    <color name="fuel_text">#F8FAFC</color>
+    <color name="fuel_text_dim">#94A3B8</color>
+</resources>

@@ -21,6 +21,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -138,6 +139,10 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
         LinearLayout outerRoot = new LinearLayout(this);
         outerRoot.setOrientation(LinearLayout.VERTICAL);
         outerRoot.setBackgroundColor(Color.parseColor("#0B0F17"));
+        int splashResId = getResources().getIdentifier("fuel_splash_bg", "drawable", getPackageName());
+        if (splashResId != 0) {
+            outerRoot.setBackgroundResource(splashResId);
+        }
 
         LinearLayout bodyHost = new LinearLayout(this);
         bodyHost.setOrientation(twoColumn ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
@@ -150,11 +155,34 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
         int pad = dp(16);
         leftPane.setPadding(pad, pad, twoColumn ? dp(10) : pad, pad);
 
-        /* Hero Title Card */
-        LinearLayout heroCard = makeCard("#131A24", "#E86A17");
+        /* Hero Title Card with App Emblem & Banner */
+        LinearLayout heroCard = makeCard("#E6131A24", "#E86A17");
+        int bannerResId = getResources().getIdentifier("fuel_hero_banner", "drawable", getPackageName());
+        if (bannerResId != 0) {
+            ImageView bannerImg = new ImageView(this);
+            bannerImg.setImageResource(bannerResId);
+            bannerImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            LinearLayout.LayoutParams bannerLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(88));
+            bannerLp.bottomMargin = dp(10);
+            bannerImg.setLayoutParams(bannerLp);
+            heroCard.addView(bannerImg);
+        }
+
         LinearLayout titleRow = new LinearLayout(this);
         titleRow.setOrientation(LinearLayout.HORIZONTAL);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        int emblemResId = getResources().getIdentifier("fuel_emblem_badge", "drawable", getPackageName());
+        if (emblemResId != 0) {
+            ImageView emblemImg = new ImageView(this);
+            emblemImg.setImageResource(emblemResId);
+            emblemImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            LinearLayout.LayoutParams embLp = new LinearLayout.LayoutParams(dp(44), dp(44));
+            embLp.rightMargin = dp(10);
+            emblemImg.setLayoutParams(embLp);
+            titleRow.addView(emblemImg);
+        }
 
         TextView title = new TextView(this);
         title.setText("FUEL // PORTABLE");
