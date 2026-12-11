@@ -1,10 +1,13 @@
 package io.github.grey007.fuel;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.hardware.input.InputManager;
 import android.net.Uri;
 import android.os.Build;
@@ -12,8 +15,10 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.util.DisplayMetrics;
 import android.view.Display;
+import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -37,7 +42,9 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
     private static final int REQ_OPEN_FUEL_TREE = 4101;
 
     private InputManager inputManager;
+    private TextView versionPillView;
     private TextView deviceInfoView;
+    private TextView ramTierView;
     private TextView controllerStatusView;
     private TextView assetStatusView;
     private TextView deadzoneLabelView;
@@ -116,7 +123,7 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
             try {
                 getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
             } catch (SecurityException ignored) {
-                // Transient permission still works for this session.
+                // Transient permission remains valid for current session.
             }
         }
         saveTextFile("fuel_asset_root.txt", uri.toString() + "\n");
@@ -124,66 +131,147 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
     }
 
     private void buildUi() {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.parseColor("#0D1117"));
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        float widthDp = dm.widthPixels / Math.max(dm.density, 1f);
+        boolean twoColumn = widthDp >= 640f;
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(20);
-        root.setPadding(pad, pad, pad, pad);
+        LinearLayout outerRoot = new LinearLayout(this);
+        outerRoot.setOrientation(LinearLayout.VERTICAL);
+        outerRoot.setBackgroundColor(Color.parseColor("#0B0F17"));
+
+        LinearLayout bodyHost = new LinearLayout(this);
+        bodyHost.setOrientation(twoColumn ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        bodyHost.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT));
+
+        LinearLayout leftPane = new LinearLayout(this);
+        leftPane.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(16);
+        leftPane.setPadding(pad, pad, twoColumn ? dp(10) : pad, pad);
+
+        /* Hero Title Card */
+        LinearLayout heroCard = makeCard("#131A24", "#E86A17");
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView title = new TextView(this);
-        title.setText("FUEL Portable Launcher");
-        title.setTextColor(Color.parseColor("#F0F6FC"));
-        title.setTextSize(24f);
+        title.setText("FUEL // PORTABLE");
+        title.setTextColor(Color.parseColor("#F8FAFC"));
+        title.setTextSize(22f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        root.addView(title);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        title.setLayoutParams(titleLp);
+        titleRow.addView(title);
+
+        versionPillView = makePill("beta", "#332214", "#F59E0B");
+        titleRow.addView(versionPillView);
+        heroCard.addView(titleRow);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Android ARM64 Runtime Settings & Game Data Selector");
-        subtitle.setTextColor(Color.parseColor("#8B949E"));
-        subtitle.setTextSize(13f);
-        subtitle.setPadding(0, dp(2), 0, dp(14));
-        root.addView(subtitle);
+        subtitle.setText("Vulkan Android ARM64 Clean-Room Runtime");
+        subtitle.setTextColor(Color.parseColor("#94A3B8"));
+        subtitle.setTextSize(12f);
+        subtitle.setPadding(0, dp(4), 0, 0);
+        heroCard.addView(subtitle);
+        leftPane.addView(heroCard);
 
+        /* Hardware & Controller Status Card */
+        LinearLayout sysCard = makeCard("#131A24", "#263244");
+        addCardHeader(sysCard, "DEVICE & CONTROLLER");
         deviceInfoView = makeStatusText("#79C0FF");
-        root.addView(deviceInfoView);
+        sysCard.addView(deviceInfoView);
+        ramTierView = makeStatusText("#CBD5E1");
+        sysCard.addView(ramTierView);
+        controllerStatusView = makePill("Checking controllers...", "#1E293B", "#94A3B8");
+        LinearLayout.LayoutParams ctrlLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ctrlLp.topMargin = dp(6);
+        controllerStatusView.setLayoutParams(ctrlLp);
+        sysCard.addView(controllerStatusView);
+        leftPane.addView(sysCard);
 
-        controllerStatusView = makeStatusText("#34D399");
-        root.addView(controllerStatusView);
-
+        /* PC Game Data Card */
+        LinearLayout dataCard = makeCard("#131A24", "#263244");
+        addCardHeader(dataCard, "PC FUEL GAME DATA");
         assetStatusView = makeStatusText("#F2A93B");
-        root.addView(assetStatusView);
-
-        Button pickFolderBtn = makeButton("Select PC FUEL Data Folder", "#21262D", "#F0F6FC");
+        dataCard.addView(assetStatusView);
+        Button pickFolderBtn = makeStyledButton("Select PC FUEL Folder (Optional)", "#1E293B", "#38BDF8", "#F8FAFC");
+        LinearLayout.LayoutParams pickLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        pickLp.topMargin = dp(8);
+        pickFolderBtn.setLayoutParams(pickLp);
         pickFolderBtn.setOnClickListener(v -> openFolderPicker());
-        root.addView(pickFolderBtn);
+        dataCard.addView(pickFolderBtn);
+        leftPane.addView(dataCard);
 
-        addSectionHeader(root, "Graphics & Display");
-        backendSpinner = addSpinnerRow(root, "Graphics Backend",
-                new String[]{"Auto (Vulkan Preferred)", "Vulkan (Adreno/ARM64)", "OpenGL ES 3.x", "Headless (Diagnostics)"});
-        resScaleSpinner = addSpinnerRow(root, "Resolution Scale",
-                new String[]{"Auto (Device Adaptive)", "0.50x (Battery / High Thermal)", "0.75x (Recommended >=1440p)", "1.00x (Native Resolution)"});
-        targetHzSpinner = addSpinnerRow(root, "Target Frame Rate",
+        /* Launch & Preset Actions */
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setPadding(0, dp(8), 0, dp(4));
+
+        Button lowEndBtn = makeStyledButton("Low-End", "#1E293B", "#475569", "#79C0FF");
+        LinearLayout.LayoutParams lpLow = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lpLow.rightMargin = dp(6);
+        lowEndBtn.setLayoutParams(lpLow);
+        lowEndBtn.setOnClickListener(v -> applyLowEndPreset());
+
+        Button resetBtn = makeStyledButton("Defaults", "#1E293B", "#475569", "#E2E8F0");
+        LinearLayout.LayoutParams lpDef = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lpDef.rightMargin = dp(6);
+        resetBtn.setLayoutParams(lpDef);
+        resetBtn.setOnClickListener(v -> resetDefaults());
+
+        Button launchBtn = makeStyledButton("LAUNCH FUEL", "#E86A17", "#F59E0B", "#FFFFFF");
+        launchBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams lpGo = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.45f);
+        launchBtn.setLayoutParams(lpGo);
+        launchBtn.setOnClickListener(v -> {
+            saveConfigFromUi();
+            startActivity(new Intent(this, FuelNativeActivity.class));
+        });
+
+        btnRow.addView(lowEndBtn);
+        btnRow.addView(resetBtn);
+        btnRow.addView(launchBtn);
+        leftPane.addView(btnRow);
+
+        /* Right Pane: Settings Cards */
+        LinearLayout settingsPane = new LinearLayout(this);
+        settingsPane.setOrientation(LinearLayout.VERTICAL);
+        settingsPane.setPadding(twoColumn ? dp(10) : pad, twoColumn ? pad : dp(4), pad, pad);
+
+        LinearLayout gfxCard = makeCard("#131A24", "#263244");
+        addCardHeader(gfxCard, "GRAPHICS & DISPLAY");
+        backendSpinner = addDarkSpinnerRow(gfxCard, "Graphics Backend",
+                new String[]{"Auto (Vulkan Preferred)", "Vulkan (Adreno / ARM64)", "OpenGL ES 3.x", "Headless (Diagnostics)"});
+        resScaleSpinner = addDarkSpinnerRow(gfxCard, "Resolution Scale",
+                new String[]{"Auto (RAM & Display Adaptive)", "0.50x (Low-RAM / Battery Saver)", "0.75x (Recommended >=1440p)", "1.00x (Native Resolution)"});
+        targetHzSpinner = addDarkSpinnerRow(gfxCard, "Target Frame Rate",
                 new String[]{"Display Auto", "60 Hz", "90 Hz", "120 Hz", "144 Hz"});
-        vsyncSwitch = addSwitchRow(root, "VSync / Swapchain Frame Pacing", true);
+        vsyncSwitch = addSwitchRow(gfxCard, "VSync / Swapchain Pacing", true);
+        settingsPane.addView(gfxCard);
 
-        addSectionHeader(root, "Telemetry HUD Overlay");
-        fpsSwitch = addSwitchRow(root, "Show FPS Meter", false);
-        ramSwitch = addSwitchRow(root, "Show RAM Usage (Process + System)", false);
-        cpuSwitch = addSwitchRow(root, "Show CPU Usage (%)", false);
+        LinearLayout hudCard = makeCard("#131A24", "#263244");
+        addCardHeader(hudCard, "TELEMETRY HUD OVERLAY");
+        fpsSwitch = addSwitchRow(hudCard, "Show FPS Meter", false);
+        ramSwitch = addSwitchRow(hudCard, "Show RAM Usage (Process + System)", false);
+        cpuSwitch = addSwitchRow(hudCard, "Show CPU Usage (%)", false);
+        settingsPane.addView(hudCard);
 
-        addSectionHeader(root, "Controls & Physics");
-        overlayModeSpinner = addSpinnerRow(root, "Touch Overlay Visibility",
+        LinearLayout ctrlCard = makeCard("#131A24", "#263244");
+        addCardHeader(ctrlCard, "CONTROLS & SIMULATION");
+        overlayModeSpinner = addDarkSpinnerRow(ctrlCard, "Touch Button Overlay",
                 new String[]{"Auto-Hide when Controller Connected", "Always Show Touch Buttons", "Always Hide Touch Buttons"});
-        physicsHzSpinner = addSpinnerRow(root, "Fixed Physics Tick Rate",
+        physicsHzSpinner = addDarkSpinnerRow(ctrlCard, "Fixed Physics Tick Rate",
                 new String[]{"60 Hz (Original Handling)", "120 Hz (High-Rate Sim)"});
-
         deadzoneLabelView = makeLabel("Controller Deadzone: 15%");
-        root.addView(deadzoneLabelView);
+        ctrlCard.addView(deadzoneLabelView);
         deadzoneSeek = new SeekBar(this);
-        deadzoneSeek.setMax(30); // maps 5% .. 35%
+        deadzoneSeek.setMax(30);
         deadzoneSeek.setProgress(10);
+        deadzoneSeek.setPadding(0, dp(4), 0, dp(8));
         deadzoneSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -192,42 +280,33 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
-        root.addView(deadzoneSeek);
+        ctrlCard.addView(deadzoneSeek);
+        audioSwitch = addSwitchRow(ctrlCard, "Enable Game Audio (AAudio / DSound)", true);
+        settingsPane.addView(ctrlCard);
 
-        addSectionHeader(root, "Audio");
-        audioSwitch = addSwitchRow(root, "Enable Game Audio (AAudio / DSound)", true);
+        if (twoColumn) {
+            ScrollView leftScroll = new ScrollView(this);
+            leftScroll.addView(leftPane);
+            leftScroll.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.43f));
 
-        LinearLayout actionRow = new LinearLayout(this);
-        actionRow.setOrientation(LinearLayout.HORIZONTAL);
-        actionRow.setPadding(0, dp(18), 0, dp(8));
+            ScrollView rightScroll = new ScrollView(this);
+            rightScroll.addView(settingsPane);
+            rightScroll.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.57f));
 
-        Button lowEndBtn = makeButton("Low-End Preset", "#1F2937", "#79C0FF");
-        LinearLayout.LayoutParams lpMid = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lpMid.rightMargin = dp(8);
-        lowEndBtn.setLayoutParams(lpMid);
-        lowEndBtn.setOnClickListener(v -> applyLowEndPreset());
-
-        Button resetBtn = makeButton("Reset Defaults", "#30363D", "#E6EDF3");
-        LinearLayout.LayoutParams lpLeft = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lpLeft.rightMargin = dp(8);
-        resetBtn.setLayoutParams(lpLeft);
-        resetBtn.setOnClickListener(v -> resetDefaults());
-
-        Button launchBtn = makeButton("Launch FUEL", "#238636", "#FFFFFF");
-        LinearLayout.LayoutParams lpRight = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f);
-        launchBtn.setLayoutParams(lpRight);
-        launchBtn.setOnClickListener(v -> {
-            saveConfigFromUi();
-            startActivity(new Intent(this, FuelNativeActivity.class));
-        });
-
-        actionRow.addView(lowEndBtn);
-        actionRow.addView(resetBtn);
-        actionRow.addView(launchBtn);
-        root.addView(actionRow);
-
-        scroll.addView(root);
-        setContentView(scroll);
+            bodyHost.addView(leftScroll);
+            bodyHost.addView(rightScroll);
+            outerRoot.addView(bodyHost);
+            setContentView(outerRoot);
+        } else {
+            ScrollView singleScroll = new ScrollView(this);
+            singleScroll.setBackgroundColor(Color.parseColor("#0B0F17"));
+            LinearLayout combined = new LinearLayout(this);
+            combined.setOrientation(LinearLayout.VERTICAL);
+            combined.addView(leftPane);
+            combined.addView(settingsPane);
+            singleScroll.addView(combined);
+            setContentView(singleScroll);
+        }
     }
 
     private void openFolderPicker() {
@@ -241,18 +320,33 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
     }
 
     private void refreshStatuses() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (pi != null && pi.versionName != null) {
+                versionPillView.setText("v" + pi.versionName);
+            }
+        } catch (Exception ignored) {}
+
         DisplayMetrics dm = new DisplayMetrics();
         Display disp = getWindowManager().getDefaultDisplay();
         if (disp != null) {
             disp.getRealMetrics(dm);
             float hz = disp.getRefreshRate();
             deviceInfoView.setText(String.format(Locale.US,
-                    "Device: %s (%s) | Display: %dx%d @ %.0f Hz",
-                    Build.MODEL, Build.HARDWARE, dm.widthPixels, dm.heightPixels, hz));
+                    "%s | %dx%d @ %.0f Hz", Build.MODEL, dm.widthPixels, dm.heightPixels, hz));
         }
+
+        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        if (am != null) {
+            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+            am.getMemoryInfo(mi);
+            double gb = (double) mi.totalMem / (1024.0 * 1024.0 * 1024.0);
+            String tier = (gb <= 4.2) ? "Low-RAM Profile" : "High-Mem Profile";
+            ramTierView.setText(String.format(Locale.US, "System RAM: %.1f GB (%s)", gb, tier));
+        }
+
         refreshControllerBanner();
-        String savedRoot = readSavedAssetRoot();
-        refreshAssetBanner(savedRoot);
+        refreshAssetBanner(readSavedAssetRoot());
     }
 
     private void refreshControllerBanner() {
@@ -273,17 +367,15 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
             }
         }
         if (connected) {
-            controllerStatusView.setText("Controller Connected (" + ctrlName + ") -> Touch Overlay Auto-Hidden");
-            controllerStatusView.setTextColor(Color.parseColor("#34D399"));
+            stylePill(controllerStatusView, "Controller Active: " + ctrlName + " (Touch Hidden)", "#143326", "#34D399");
         } else {
-            controllerStatusView.setText("No BT/USB Controller Connected -> On-Screen Touch Buttons Enabled");
-            controllerStatusView.setTextColor(Color.parseColor("#A5B4FC"));
+            stylePill(controllerStatusView, "No BT/USB Controller (Touch Overlay Active)", "#1E293B", "#93C5FD");
         }
     }
 
     private void refreshAssetBanner(String rootHint) {
         if (rootHint != null && !rootHint.isEmpty()) {
-            assetStatusView.setText("FUEL Assets Configured: " + rootHint);
+            assetStatusView.setText("Mounted Root: " + rootHint);
             assetStatusView.setTextColor(Color.parseColor("#34D399"));
             return;
         }
@@ -291,23 +383,20 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
         File localFuel = (extDir != null) ? new File(extDir, "FUEL") : null;
         File sharedFuel = new File(Environment.getExternalStorageDirectory(), "FUEL");
         if (isValidAssetDir(localFuel)) {
-            assetStatusView.setText("Auto-Detected Assets: " + localFuel.getAbsolutePath());
+            assetStatusView.setText("Auto-Detected: " + localFuel.getAbsolutePath());
             assetStatusView.setTextColor(Color.parseColor("#34D399"));
         } else if (isValidAssetDir(sharedFuel)) {
-            assetStatusView.setText("Auto-Detected Assets: " + sharedFuel.getAbsolutePath());
+            assetStatusView.setText("Auto-Detected: " + sharedFuel.getAbsolutePath());
             assetStatusView.setTextColor(Color.parseColor("#34D399"));
         } else {
-            assetStatusView.setText("FUEL PC Data Folder Not Selected Yet (tap below to select)");
-            assetStatusView.setTextColor(Color.parseColor("#F2A93B"));
+            assetStatusView.setText("Optional PC FUEL Data Not Found (Demo Preview Mode Ready)");
+            assetStatusView.setTextColor(Color.parseColor("#F59E0B"));
         }
     }
 
     private boolean isValidAssetDir(File dir) {
-        if (dir == null || !dir.isDirectory()) {
-            return false;
-        }
-        return new File(dir, "DATAS/LMENU.DPC").isFile()
-                || new File(dir, "datas/lmenu.dpc").isFile();
+        if (dir == null || !dir.isDirectory()) return false;
+        return new File(dir, "DATAS/LMENU.DPC").isFile() || new File(dir, "datas/lmenu.dpc").isFile();
     }
 
     private String readSavedAssetRoot() {
@@ -324,10 +413,10 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
     }
 
     private void applyLowEndPreset() {
-        backendSpinner.setSelection(0);     // auto
-        resScaleSpinner.setSelection(1);    // 0.50x low-RAM / battery saver
-        targetHzSpinner.setSelection(1);    // 60 Hz
-        physicsHzSpinner.setSelection(0);   // 60 Hz fixed sim
+        backendSpinner.setSelection(0);
+        resScaleSpinner.setSelection(1);
+        targetHzSpinner.setSelection(1);
+        physicsHzSpinner.setSelection(0);
         vsyncSwitch.setChecked(true);
         saveConfigFromUi();
     }
@@ -338,7 +427,7 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
         targetHzSpinner.setSelection(0);
         physicsHzSpinner.setSelection(0);
         overlayModeSpinner.setSelection(0);
-        deadzoneSeek.setProgress(10); // 15%
+        deadzoneSeek.setProgress(10);
         audioSwitch.setChecked(true);
         vsyncSwitch.setChecked(true);
         fpsSwitch.setChecked(false);
@@ -357,9 +446,7 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
             String line;
             while ((line = br.readLine()) != null) {
                 int eq = line.indexOf('=');
-                if (eq > 0) {
-                    kv.put(line.substring(0, eq).trim(), line.substring(eq + 1).trim());
-                }
+                if (eq > 0) kv.put(line.substring(0, eq).trim(), line.substring(eq + 1).trim());
             }
         } catch (Exception ignored) {
             return;
@@ -369,13 +456,11 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
         selectByValue(targetHzSpinner, targetHzVals, kv.get("target_hz"));
         selectByValue(physicsHzSpinner, physicsHzVals, kv.get("fixed_physics_hz"));
         selectByValue(overlayModeSpinner, overlayVals, kv.get("overlay_mode"));
-
         String dzStr = kv.get("deadzone");
         if (dzStr != null) {
             try {
                 int pct = Math.round(Float.parseFloat(dzStr) * 100f);
-                int prog = Math.max(0, Math.min(30, pct - 5));
-                deadzoneSeek.setProgress(prog);
+                deadzoneSeek.setProgress(Math.max(0, Math.min(30, pct - 5)));
             } catch (NumberFormatException ignored) {}
         }
         if (kv.containsKey("audio")) audioSwitch.setChecked("1".equals(kv.get("audio")));
@@ -408,9 +493,7 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
         File out = new File(extDir, name);
         try (FileOutputStream fos = new FileOutputStream(out, false)) {
             fos.write(contents.getBytes(StandardCharsets.UTF_8));
-        } catch (Exception ignored) {
-            // Non-fatal fallback
-        }
+        } catch (Exception ignored) {}
     }
 
     private void selectByValue(Spinner s, String[] vals, String target) {
@@ -427,13 +510,48 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
-    private void addSectionHeader(LinearLayout root, String text) {
+    private LinearLayout makeCard(String fillHex, String strokeHex) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(14);
+        card.setPadding(p, p, p, p);
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(Color.parseColor(fillHex));
+        gd.setStroke(dp(1), Color.parseColor(strokeHex));
+        gd.setCornerRadius(dp(12));
+        card.setBackground(gd);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(10);
+        card.setLayoutParams(lp);
+        return card;
+    }
+
+    private TextView makePill(String text, String bgHex, String fgHex) {
+        TextView tv = new TextView(this);
+        stylePill(tv, text, bgHex, fgHex);
+        return tv;
+    }
+
+    private void stylePill(TextView tv, String text, String bgHex, String fgHex) {
+        tv.setText(text);
+        tv.setTextColor(Color.parseColor(fgHex));
+        tv.setTextSize(11f);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setPadding(dp(10), dp(4), dp(10), dp(4));
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(Color.parseColor(bgHex));
+        gd.setCornerRadius(dp(16));
+        tv.setBackground(gd);
+    }
+
+    private void addCardHeader(LinearLayout root, String text) {
         TextView tv = new TextView(this);
         tv.setText(text);
-        tv.setTextColor(Color.parseColor("#58A6FF"));
-        tv.setTextSize(15f);
+        tv.setTextColor(Color.parseColor("#38BDF8"));
+        tv.setTextSize(12f);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setPadding(0, dp(14), 0, dp(4));
+        tv.setPadding(0, 0, 0, dp(6));
         root.addView(tv);
     }
 
@@ -441,25 +559,48 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
         TextView tv = new TextView(this);
         tv.setTextColor(Color.parseColor(hexColor));
         tv.setTextSize(12f);
-        tv.setPadding(0, dp(2), 0, dp(4));
+        tv.setPadding(0, dp(2), 0, dp(2));
         return tv;
     }
 
     private TextView makeLabel(String text) {
         TextView tv = new TextView(this);
         tv.setText(text);
-        tv.setTextColor(Color.parseColor("#C9D1D9"));
-        tv.setTextSize(13f);
-        tv.setPadding(0, dp(8), 0, dp(2));
+        tv.setTextColor(Color.parseColor("#94A3B8"));
+        tv.setTextSize(12f);
+        tv.setPadding(0, dp(6), 0, dp(4));
         return tv;
     }
 
-    private Spinner addSpinnerRow(LinearLayout root, String label, String[] options) {
+    private Spinner addDarkSpinnerRow(LinearLayout root, String label, String[] options) {
         root.addView(makeLabel(label));
         Spinner sp = new Spinner(this);
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, options);
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, options) {
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                TextView tv = (TextView) super.getView(position, convertView, parent);
+                tv.setTextColor(Color.parseColor("#F8FAFC"));
+                tv.setTextSize(14f);
+                tv.setPadding(dp(10), dp(8), dp(10), dp(8));
+                return tv;
+            }
+
+            @Override
+            public View getDropDownView(int position, View convertView, ViewGroup parent) {
+                TextView tv = (TextView) super.getDropDownView(position, convertView, parent);
+                tv.setBackgroundColor(Color.parseColor("#1A2332"));
+                tv.setTextColor(Color.parseColor("#F8FAFC"));
+                tv.setTextSize(14f);
+                tv.setPadding(dp(14), dp(12), dp(14), dp(12));
+                return tv;
+            }
+        };
         sp.setAdapter(adapter);
-        sp.setBackgroundColor(Color.parseColor("#161B22"));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.parseColor("#1A2332"));
+        bg.setStroke(dp(1), Color.parseColor("#334155"));
+        bg.setCornerRadius(dp(8));
+        sp.setBackground(bg);
         root.addView(sp);
         return sp;
     }
@@ -467,19 +608,25 @@ public class FuelLauncherActivity extends Activity implements InputManager.Input
     private Switch addSwitchRow(LinearLayout root, String label, boolean defVal) {
         Switch sw = new Switch(this);
         sw.setText(label);
-        sw.setTextColor(Color.parseColor("#E6EDF3"));
+        sw.setTextColor(Color.parseColor("#E2E8F0"));
+        sw.setTextSize(13f);
         sw.setChecked(defVal);
-        sw.setPadding(0, dp(6), 0, dp(6));
+        sw.setPadding(0, dp(8), 0, dp(6));
         root.addView(sw);
         return sw;
     }
 
-    private Button makeButton(String text, String bgHex, String fgHex) {
+    private Button makeStyledButton(String text, String fillHex, String strokeHex, String fgHex) {
         Button b = new Button(this);
         b.setText(text);
-        b.setBackgroundColor(Color.parseColor(bgHex));
         b.setTextColor(Color.parseColor(fgHex));
         b.setAllCaps(false);
+        b.setPadding(dp(10), dp(10), dp(10), dp(10));
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(Color.parseColor(fillHex));
+        gd.setStroke(dp(1), Color.parseColor(strokeHex));
+        gd.setCornerRadius(dp(10));
+        b.setBackground(gd);
         return b;
     }
 }

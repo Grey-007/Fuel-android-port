@@ -1106,3 +1106,26 @@
 ### 3. Verification Results
 - Rebuilt and ran all 11 native ARM64 (`Adreno (TM) 650`) C11 tests (`-std=c11 -Wall -Wextra -Werror -pedantic -O3 -DNDEBUG`) — **11 / 11 passed**, including `vkCreateGraphicsPipelines` + `vkUpdateDescriptorSets` + mapped `VkBuffer`s + scene/overlay quad counts (`q_touch > q_ctrl > 20`).
 - Updated `v1.0.0-beta` GitHub Release APKs via GitHub Actions CI.
+
+
+---
+
+## Entry #036 — `2026-12-11T00:24:00Z` | UI Redesign (Launcher + In-Game Vulkan/HUD), Per-Edit Beta Rule & Release `v1.0.1-beta`
+
+### 1. Requested
+- Establish per-edit version bumps & GitHub Releases while keeping versioning in **`-beta`** until full game launch & user hardware testing confirm playability.
+- Design and implement a polished UI for both the Android Launcher and In-Game HUD/Vulkan visuals, and keep all docs updated.
+
+### 2. Commands & Actions Executed
+- **Redesigned Android Launcher UI (`android/app/src/main/java/io/github/grey007/fuel/FuelLauncherActivity.java`):**
+  - Built a responsive obsidian/amber dark gaming-port dashboard (2-column split on landscape tablets `>=640dp` such as Xiaomi Pad 6; vertical scroll layout on phones) using zero external UI dependencies.
+  - Added rounded bordered cards (`GradientDrawable`), dynamic `versionName` badge (`PackageInfo`), system RAM & low-RAM tier detection (`ActivityManager.MemoryInfo`), live Bluetooth/USB controller status pill, high-contrast custom dark `Spinner` adapters (fixing OEM HyperOS/MIUI black-on-dark dropdown text), and 1-tap `Low-End / Defaults / LAUNCH FUEL` actions.
+- **Upgraded In-Game UI & Vulkan Rendering (`FuelNativeActivity.java`, `include/fuel_vk_live.h`, `src/gfx/vk_live_draw.c`):**
+  - Added rounded translucent telemetry HUD pill + top-right **Settings** pill button returning cleanly to `FuelLauncherActivity`.
+  - Expanded Vulkan live scene (`2048` vertex cap): desert horizon canyon mesas, animated road kerbs & dashes, stylized off-road buggy roll-cage/tires/exhaust glow/taillights, RPM/speed bar, and styled outlined auto-hiding touch pads (`push_screen_outline`).
+- **Versioning Policy & Documentation Updates:**
+  - `android/app/build.gradle.kts`: bumped `versionCode = 5`, `versionName = "1.0.1-beta"`.
+  - `docs/RULES.md` (added Section 7 Beta Versioning & Per-Edit Release Policy), `docs/SETUP.md`, `docs/plan.md`, `README.md`, and `docs/explanation.md` (Entry #036).
+
+### 3. Next Step (According to `docs/plan.md`)
+- Verify `v1.0.1-beta` GitHub Release & CI runs pass cleanly, then collect user hardware test results on Xiaomi Pad 6 (`Step 8B`) toward lifting the full interactive game entrypoint (`FUEL.exe` static recompilation expansion).

@@ -399,6 +399,26 @@ static void push_screen_rect(
     push_quad_ndc(sc, x0, y0, x1, y1, red, grn, blu, alp);
 }
 
+static void push_screen_outline(
+    FuelVkLiveScene *sc,
+    uint32_t sw, uint32_t sh,
+    const FuelTouchRectNdc *r,
+    int32_t thick,
+    float red, float grn, float blu, float alp
+) {
+    if (!r || r->w <= thick * 2 || r->h <= thick * 2) {
+        return;
+    }
+    FuelTouchRectNdc top = {r->x, r->y, r->w, thick};
+    FuelTouchRectNdc bot = {r->x, r->y + r->h - thick, r->w, thick};
+    FuelTouchRectNdc lft = {r->x, r->y + thick, thick, r->h - thick * 2};
+    FuelTouchRectNdc rgt = {r->x + r->w - thick, r->y + thick, thick, r->h - thick * 2};
+    push_screen_rect(sc, sw, sh, &top, red, grn, blu, alp);
+    push_screen_rect(sc, sw, sh, &bot, red, grn, blu, alp);
+    push_screen_rect(sc, sw, sh, &lft, red, grn, blu, alp);
+    push_screen_rect(sc, sw, sh, &rgt, red, grn, blu, alp);
+}
+
 size_t fuel_vk_live_build_geometry(
     FuelVkLiveScene *sc,
     uint32_t screen_w,
@@ -419,7 +439,7 @@ size_t fuel_vk_live_build_geometry(
 
     const float horizon = -0.10f;
 
-    /* 1. Sunset Desert Sky Gradient */
+    /* 1. Sunset Desert Sky Gradient + Distant Canyon Mesas */
     for (int i = 0; i < 8; ++i) {
         float t0 = (float)i / 8.0f;
         float t1 = (float)(i + 1) / 8.0f;
@@ -430,11 +450,14 @@ size_t fuel_vk_live_build_geometry(
         float b = 0.34f - 0.12f * t0 * t0;
         push_quad_ndc(sc, -1.0f, y0, 1.0f, y1, r, g, b, 1.0f);
     }
+    push_quad_ndc(sc, -0.09f, horizon - 0.16f, 0.09f, horizon, 0.99f, 0.74f, 0.30f, 0.92f);
+    /* Horizon canyon mesa silhouettes */
+    push_quad_ndc(sc, -0.95f, horizon - 0.11f, -0.45f, horizon, 0.24f, 0.14f, 0.15f, 1.0f);
+    push_quad_ndc(sc, -0.82f, horizon - 0.16f, -0.58f, horizon - 0.11f, 0.28f, 0.16f, 0.17f, 1.0f);
+    push_quad_ndc(sc, 0.38f, horizon - 0.09f, 0.92f, horizon, 0.22f, 0.13f, 0.14f, 1.0f);
+    push_quad_ndc(sc, 0.52f, horizon - 0.14f, 0.78f, horizon - 0.09f, 0.26f, 0.15f, 0.16f, 1.0f);
 
-    /* Warm desert sun disc on horizon */
-    push_quad_ndc(sc, -0.10f, horizon - 0.16f, 0.10f, horizon, 0.98f, 0.72f, 0.30f, 0.90f);
-
-    /* 2. Perspective Receding USA Desert & Asphalt Track */
+    /* 2. Perspective Receding USA Desert, Shoulder Kerbs & Asphalt Track */
     double pos_z = sim ? sim->z : 0.0;
     double head = sim ? sim->heading_rad : 0.0;
     const int slices = 18;
@@ -444,52 +467,55 @@ size_t fuel_vk_live_build_geometry(
         float y0 = horizon + (1.0f - horizon) * (t0 * t0);
         float y1 = horizon + (1.0f - horizon) * (t1 * t1);
 
-        /* Sandy redrock ground band */
         float ground_fog = 1.0f - t0;
         float gr = 0.56f * (1.0f - 0.3f * ground_fog);
         float gg = 0.34f * (1.0f - 0.2f * ground_fog);
         float gb = 0.20f * (1.0f - 0.1f * ground_fog);
         push_quad_ndc(sc, -1.0f, y0, 1.0f, y1, gr, gg, gb, 1.0f);
 
-        /* Projected highway */
         float road_half = 0.05f + 0.52f * (t1 * t1);
         float road_cx = (float)(sin(head) * 0.28 * (1.0 - (double)t1));
-        push_quad_ndc(sc, road_cx - road_half, y0, road_cx + road_half, y1,
-            0.18f, 0.19f, 0.22f, 1.0f);
-
-        /* Animated road edge shoulders & center yellow stripes */
+        float kerb_w = road_half * 0.06f + 0.005f;
         double stripe_phase = fmod(pos_z * 0.45 + (double)(slices - i) * 0.55, 2.0);
         if (stripe_phase < 0.0) stripe_phase += 2.0;
-        if (stripe_phase < 1.0) {
+        bool alt = (stripe_phase < 1.0);
+
+        push_quad_ndc(sc, road_cx - road_half - kerb_w, y0, road_cx + road_half + kerb_w, y1,
+            alt ? 0.78f : 0.52f, alt ? 0.42f : 0.34f, 0.20f, 1.0f);
+        push_quad_ndc(sc, road_cx - road_half, y0, road_cx + road_half, y1,
+            0.16f, 0.17f, 0.20f, 1.0f);
+
+        if (alt) {
             float dw = road_half * 0.07f;
             if (dw < 0.004f) dw = 0.004f;
             push_quad_ndc(sc, road_cx - dw, y0, road_cx + dw, y1, 0.95f, 0.78f, 0.24f, 1.0f);
         }
     }
 
-    /* 3. Player Vehicle Silhouette + Suspension & Lights */
+    /* 3. Player Vehicle Roll-Cage Silhouette + Exhaust Glow + Taillights */
     float susp_y = sim ? (float)(sim->suspension_comp * 0.12) : 0.0f;
     float steer_lean = input ? (input->steer * 0.06f) : 0.0f;
-    float vy0 = 0.36f + susp_y;
+    float vy0 = 0.35f + susp_y;
     float vy1 = 0.64f + susp_y;
     float vx0 = -0.16f + steer_lean;
     float vx1 = 0.16f + steer_lean;
 
-    /* Shadow beneath chassis */
-    push_quad_ndc(sc, vx0 - 0.04f, 0.60f, vx1 + 0.04f, 0.69f, 0.04f, 0.04f, 0.05f, 0.65f);
-    /* Left/Right rear wheels */
-    push_quad_ndc(sc, vx0 - 0.03f, vy0 + 0.10f, vx0 + 0.05f, vy1 + 0.03f, 0.08f, 0.08f, 0.10f, 1.0f);
-    push_quad_ndc(sc, vx1 - 0.05f, vy0 + 0.10f, vx1 + 0.03f, vy1 + 0.03f, 0.08f, 0.08f, 0.10f, 1.0f);
-    /* Chassis body + windshield */
-    push_quad_ndc(sc, vx0, vy0 + 0.06f, vx1, vy1, 0.84f, 0.26f, 0.12f, 1.0f);
-    push_quad_ndc(sc, vx0 + 0.04f, vy0, vx1 - 0.04f, vy0 + 0.10f, 0.18f, 0.30f, 0.42f, 1.0f);
-    /* Brake taillights glow bright red when braking/handbraking */
+    push_quad_ndc(sc, vx0 - 0.05f, 0.60f, vx1 + 0.05f, 0.70f, 0.03f, 0.03f, 0.04f, 0.68f);
+    push_quad_ndc(sc, vx0 - 0.035f, vy0 + 0.09f, vx0 + 0.05f, vy1 + 0.03f, 0.07f, 0.07f, 0.09f, 1.0f);
+    push_quad_ndc(sc, vx1 - 0.05f, vy0 + 0.09f, vx1 + 0.035f, vy1 + 0.03f, 0.07f, 0.07f, 0.09f, 1.0f);
+    push_quad_ndc(sc, vx0, vy0 + 0.06f, vx1, vy1, 0.86f, 0.28f, 0.10f, 1.0f);
+    push_quad_ndc(sc, vx0 + 0.02f, vy0 - 0.01f, vx1 - 0.02f, vy0 + 0.07f, 0.20f, 0.24f, 0.30f, 1.0f);
+    push_quad_ndc(sc, vx0 + 0.045f, vy0 + 0.01f, vx1 - 0.045f, vy0 + 0.09f, 0.16f, 0.32f, 0.46f, 1.0f);
     bool braking = input && (input->brake > 0.1f || input->handbrake);
-    float tl_r = braking ? 1.0f : 0.55f;
-    push_quad_ndc(sc, vx0 + 0.02f, vy0 + 0.11f, vx0 + 0.08f, vy0 + 0.16f, tl_r, 0.08f, 0.08f, 1.0f);
-    push_quad_ndc(sc, vx1 - 0.08f, vy0 + 0.11f, vx1 - 0.02f, vy0 + 0.16f, tl_r, 0.08f, 0.08f, 1.0f);
+    float tl_r = braking ? 1.0f : 0.58f;
+    push_quad_ndc(sc, vx0 + 0.02f, vy0 + 0.11f, vx0 + 0.085f, vy0 + 0.16f, tl_r, 0.08f, 0.08f, 1.0f);
+    push_quad_ndc(sc, vx1 - 0.085f, vy0 + 0.11f, vx1 - 0.02f, vy0 + 0.16f, tl_r, 0.08f, 0.08f, 1.0f);
+    if (input && input->throttle > 0.25f) {
+        push_quad_ndc(sc, vx0 + 0.07f, vy1 - 0.03f, vx0 + 0.10f, vy1 + 0.01f, 0.98f, 0.65f, 0.20f, 0.90f);
+        push_quad_ndc(sc, vx1 - 0.10f, vy1 - 0.03f, vx1 - 0.07f, vy1 + 0.01f, 0.98f, 0.65f, 0.20f, 0.90f);
+    }
 
-    /* Optional real BIKE.DPC 0x329ecce8 decoded triangles in top-right preview card */
+    /* Optional real BIKE.DPC 0x329ecce8 decoded mesh preview card */
     if (sc->has_bike_mesh && sc->bike_mesh.vertex_count >= 3u) {
         push_quad_ndc(sc, 0.62f, -0.92f, 0.96f, -0.52f, 0.06f, 0.10f, 0.15f, 0.72f);
         size_t stride = sc->bike_mesh.vertex_count > 60u ? (sc->bike_mesh.vertex_count / 60u) : 1u;
@@ -502,37 +528,50 @@ size_t fuel_vk_live_build_geometry(
         }
     }
 
-    /* 4. Live Throttle / Speed HUD Bar (top-center) */
+    /* 4. Top-Center Speed / RPM Tachometer Cluster */
     float speed_n = sim ? (float)(sim->speed_mps / 45.0) : 0.0f;
     if (speed_n < 0.0f) speed_n = 0.0f;
     if (speed_n > 1.0f) speed_n = 1.0f;
-    push_quad_ndc(sc, -0.25f, -0.93f, 0.25f, -0.87f, 0.08f, 0.10f, 0.14f, 0.72f);
+    push_quad_ndc(sc, -0.26f, -0.94f, 0.26f, -0.85f, 0.05f, 0.07f, 0.11f, 0.80f);
+    push_quad_ndc(sc, -0.24f, -0.92f, 0.24f, -0.87f, 0.12f, 0.15f, 0.20f, 0.85f);
     if (speed_n > 0.01f) {
-        push_quad_ndc(sc, -0.24f, -0.92f, -0.24f + 0.48f * speed_n, -0.88f,
-            0.20f, 0.85f, 0.55f, 0.95f);
+        float bar_r = speed_n > 0.75f ? 0.96f : 0.20f;
+        float bar_g = speed_n > 0.75f ? 0.45f : 0.85f;
+        push_quad_ndc(sc, -0.24f, -0.92f, -0.24f + 0.48f * speed_n, -0.87f,
+            bar_r, bar_g, 0.48f, 0.96f);
     }
 
-    /* 5. Auto-Hiding On-Screen Touch Buttons (Hidden whenever BT/USB Controller is attached) */
+    /* 5. Auto-Hiding Styled Touch Overlay Pads (Hidden whenever BT/USB Controller connected) */
     if (show_touch_overlay) {
         float st = input ? input->steer : 0.0f;
         float th = input ? input->throttle : 0.0f;
         float br = input ? input->brake : 0.0f;
         bool hb = input ? input->handbrake : false;
 
-        push_screen_rect(sc, screen_w, screen_h, steer_rect,
-            (st < -0.1f || st > 0.1f) ? 0.28f : 0.15f, 0.52f, 0.85f, 0.42f);
+        /* Steering glass pad + crisp cyan border + sliding thumb indicator */
+        push_screen_rect(sc, screen_w, screen_h, steer_rect, 0.08f, 0.16f, 0.26f, 0.46f);
+        push_screen_outline(sc, screen_w, screen_h, steer_rect, 4, 0.30f, 0.70f, 0.98f, 0.80f);
         if (steer_rect && steer_rect->w > 0 && steer_rect->h > 0) {
-            int32_t kx = steer_rect->x + (int32_t)((0.5f + 0.38f * st) * (float)steer_rect->w) - 18;
-            int32_t ky = steer_rect->y + steer_rect->h / 2 - 18;
-            FuelTouchRectNdc knob = {kx, ky, 36, 36};
-            push_screen_rect(sc, screen_w, screen_h, &knob, 0.40f, 0.82f, 0.98f, 0.78f);
+            int32_t kx = steer_rect->x + (int32_t)((0.5f + 0.38f * st) * (float)steer_rect->w) - 20;
+            int32_t ky = steer_rect->y + steer_rect->h / 2 - 20;
+            FuelTouchRectNdc knob = {kx, ky, 40, 40};
+            push_screen_rect(sc, screen_w, screen_h, &knob, 0.35f, 0.85f, 1.0f, 0.88f);
         }
+
+        /* Throttle pedal (emerald) */
         push_screen_rect(sc, screen_w, screen_h, throttle_rect,
-            0.16f, th > 0.1f ? 0.92f : 0.62f, 0.42f, th > 0.1f ? 0.70f : 0.42f);
+            0.08f, th > 0.1f ? 0.72f : 0.24f, 0.24f, th > 0.1f ? 0.72f : 0.48f);
+        push_screen_outline(sc, screen_w, screen_h, throttle_rect, 4, 0.22f, 0.90f, 0.56f, 0.85f);
+
+        /* Brake pedal (crimson) */
         push_screen_rect(sc, screen_w, screen_h, brake_rect,
-            br > 0.1f ? 0.95f : 0.68f, 0.22f, 0.22f, br > 0.1f ? 0.70f : 0.42f);
+            br > 0.1f ? 0.78f : 0.28f, 0.10f, 0.12f, br > 0.1f ? 0.72f : 0.48f);
+        push_screen_outline(sc, screen_w, screen_h, brake_rect, 4, 0.96f, 0.36f, 0.36f, 0.85f);
+
+        /* Handbrake pad (amber) */
         push_screen_rect(sc, screen_w, screen_h, handbrake_rect,
-            hb ? 0.98f : 0.72f, hb ? 0.78f : 0.54f, 0.18f, hb ? 0.72f : 0.42f);
+            hb ? 0.82f : 0.28f, hb ? 0.58f : 0.22f, 0.08f, hb ? 0.75f : 0.48f);
+        push_screen_outline(sc, screen_w, screen_h, handbrake_rect, 4, 0.96f, 0.72f, 0.22f, 0.85f);
     }
 
     if (sc->mapped_v && sc->mapped_i && sc->staging_vcount > 0u && sc->staging_icount > 0u) {

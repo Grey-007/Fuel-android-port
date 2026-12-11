@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.hardware.input.InputManager;
 import android.net.Uri;
 import android.os.Build;
@@ -19,6 +20,7 @@ import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -81,12 +83,17 @@ public class FuelNativeActivity extends NativeActivity implements InputManager.I
     }
 
     private void setupTelemetryHudView() {
+        int px = Math.round(10f * getResources().getDisplayMetrics().density);
+
         telemetryHudView = new TextView(this);
         telemetryHudView.setTypeface(Typeface.MONOSPACE);
         telemetryHudView.setTextSize(12f);
         telemetryHudView.setTextColor(Color.parseColor("#34D399"));
-        telemetryHudView.setBackgroundColor(Color.parseColor("#B0101820"));
-        int px = Math.round(8f * getResources().getDisplayMetrics().density);
+        GradientDrawable hudBg = new GradientDrawable();
+        hudBg.setColor(Color.parseColor("#CC0B0F17"));
+        hudBg.setStroke(Math.round(getResources().getDisplayMetrics().density), Color.parseColor("#5538BDF8"));
+        hudBg.setCornerRadius(px);
+        telemetryHudView.setBackground(hudBg);
         telemetryHudView.setPadding(px, px / 2, px, px / 2);
         telemetryHudView.setVisibility(View.GONE);
         telemetryHudView.setClickable(false);
@@ -100,6 +107,31 @@ public class FuelNativeActivity extends NativeActivity implements InputManager.I
         lp.leftMargin = px;
         lp.topMargin = px;
         addContentView(telemetryHudView, lp);
+
+        /* Unobtrusive top-right Settings button to return to Launcher */
+        Button settingsBtn = new Button(this);
+        settingsBtn.setText("Settings");
+        settingsBtn.setAllCaps(false);
+        settingsBtn.setTextSize(11f);
+        settingsBtn.setTextColor(Color.parseColor("#F8FAFC"));
+        GradientDrawable btnBg = new GradientDrawable();
+        btnBg.setColor(Color.parseColor("#AA131A24"));
+        btnBg.setStroke(Math.round(getResources().getDisplayMetrics().density), Color.parseColor("#88F59E0B"));
+        btnBg.setCornerRadius(px);
+        settingsBtn.setBackground(btnBg);
+        settingsBtn.setPadding(px, px / 3, px, px / 3);
+        settingsBtn.setMinimumHeight(0);
+        settingsBtn.setMinHeight(0);
+        settingsBtn.setOnClickListener(v -> finish());
+
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.END
+        );
+        blp.rightMargin = px;
+        blp.topMargin = px;
+        addContentView(settingsBtn, blp);
     }
 
     private void updateTelemetryHud() {

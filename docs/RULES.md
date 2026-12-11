@@ -42,3 +42,7 @@ This project analyzes and builds modular tooling around a local copy of **FUEL (
 ## 6. Target Environment Constraints (Android ARM64 / Termux)
 - Host architecture: `aarch64` Linux (`Android` / Termux).
 - Prefer portable, dependency-light tooling (standard POSIX shell tools, Python 3, or C/C++ targeting `aarch64` when installed) with streaming/chunked I/O so multi-hundred-megabyte archives (`USA1.DPC` at ~686 MiB, `BIKE.DPC` at ~315 MiB) do not exhaust mobile RAM.
+
+## 7. Beta Versioning & Per-Edit Release Policy
+- **Stay in `-beta` until full playability:** Keep `versionName` on `<major>.<minor>.<patch>-beta` (`v1.0.1-beta`, `v1.0.2-beta`, ...) until the lifted game launches cleanly end-to-end and user hardware testing confirms playability.
+- **Bump & Release Every Edit:** Increment `versionCode` and `versionName` in `android/app/build.gradle.kts`, update docs (`docs/SETUP.md`, `docs/plan.md`, `docs/explanation.md`, `README.md`), tag `v<versionName>`, and push to trigger `.github/workflows/android-apk.yml` so every edit publishes downloadable APKs on GitHub Releases.

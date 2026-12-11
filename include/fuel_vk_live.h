@@ -14,8 +14,8 @@
 extern "C" {
 #endif
 
-#define FUEL_VK_LIVE_MAX_VERTS 1024u
-#define FUEL_VK_LIVE_MAX_INDICES 1536u
+#define FUEL_VK_LIVE_MAX_VERTS 2048u
+#define FUEL_VK_LIVE_MAX_INDICES 3072u
 
 typedef struct FuelVkLiveScene {
     bool initialized;

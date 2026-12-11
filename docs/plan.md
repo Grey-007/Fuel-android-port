@@ -198,9 +198,10 @@
 **Status:** 🔄 **In Progress — Step 8A Complete (Pending CI Artifact Verification), Step 8B Device Validation Next**
 
 ### Objectives
-1. **Step 8A — Reproducible CI APK Build & Signed Release Artifacts (Completed — Verified Run `48677510335`):**
-   - Configured `android/settings.gradle.kts` (`pluginManagement` + `dependencyResolutionManagement`), `android/gradle.properties`, `android/app/build.gradle.kts` (`versionCode=3`, `versionName="1.0.0-beta"`, Java 11, optional env keystore `signingConfigs`, preinstalled `ANDROID_NDK_VERSION`/`ANDROID_CMAKE_VERSION` binding), `AndroidManifest.xml` fullscreen themes, and race-free pending asset URI handling in `android_main.c`.
+1. **Step 8A — Reproducible CI APK Build & Signed Release Artifacts (Completed — Active Beta Release `v1.0.1-beta`):**
+   - Configured `android/settings.gradle.kts` (`pluginManagement` + `dependencyResolutionManagement`), `android/gradle.properties`, `android/app/build.gradle.kts` (bumped per edit cleanly in `-beta` until full playability is verified, Java 11, optional env keystore `signingConfigs`, preinstalled `ANDROID_NDK_VERSION`/`ANDROID_CMAKE_VERSION` binding), `AndroidManifest.xml` fullscreen themes, and race-free pending asset URI handling in `android_main.c`.
    - Added `.github/workflows/android-apk.yml` using JDK 17 + Android SDK 34 + Gradle 8.4 + `keytool` + `apksigner verify` + `gh release create` on `v*` tags to emit **`FuelPortable-arm64-debug.apk`** and **`FuelPortable-arm64-release-signed.apk`** (`arm64-v8a`, clean-room verified for zero game assets).
+   - Fixed Vulkan blue screen via live SPIR-V pipeline rendering (`src/gfx/vk_live_draw.c`) and redesigned both Launcher (`FuelLauncherActivity.java` responsive 2-column dark gaming dashboard) and In-Game HUD (`FuelNativeActivity.java` telemetry pill + Settings return button + desert horizon/kerbs/buggy/styled touch pads).
 2. **Step 8B — Xiaomi Pad 6 Primary Benchmark & Multi-Device Compatibility Pass (Next):**
    - Install `FuelPortable-arm64-debug.apk` on **Xiaomi Pad 6** (`2880×1800` `16:10`, thermal/FPS telemetry, Bluetooth/USB controller connect/disconnect auto-hide overlay, SAF folder picker) and secondary Android hardware.
 
